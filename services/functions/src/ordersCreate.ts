@@ -69,7 +69,7 @@ async function handler(req: HttpRequest, ctx: InvocationContext, identity: AnyId
     };
   }
 
-  // Confirming sends the order to fulfilment, so only server config can turn it on.
+  // Confirming sends the order to fulfillment, so only server config can turn it on.
   const shouldConfirm = autoConfirm && isProduction;
   const normalizedAcceptance = sanitizeAcceptanceMarker(body.contentIpAcceptance);
 

@@ -44,7 +44,7 @@ describe('cart design sources', () => {
     await expect(buildPrintfulItems('me', [item('http://169.254.169.254/latest')])).rejects.toThrow('asset_not_allowed');
   });
 
-  it('recognises a local storage endpoint', () => {
+  it('recognizes a local storage endpoint', () => {
     expect(parseStorageUrl('http://127.0.0.1:10000/devstoreaccount1/pet-images/uploads/me/a.png')).toEqual({
       container: 'pet-images',
       blobName: 'uploads/me/a.png',

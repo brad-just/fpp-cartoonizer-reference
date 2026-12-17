@@ -221,7 +221,7 @@ sequenceDiagram
   API->>API: draft is pending, cart lock matches, intent belongs to caller, amount covers total
   API->>S: capture the draft total
   opt production with auto confirm on
-    API->>P: confirm order for fulfilment
+    API->>P: confirm order for fulfillment
   end
   API->>DB: order paid or submitted, clear cart
   API-->>C: order
@@ -249,7 +249,7 @@ stateDiagram-v2
 
 - A Printful update can move an unpaid draft to `created`; payment still
   accepts it.
-- Cancelling an order cancels it at Printful first, and only then refunds. A
+- Canceling an order cancels it at Printful first, and only then refunds. A
   failed refund is recorded and retried on the next cancel call.
 - Return labels (Shippo) are bought only after the order is paid, delivered,
   inside the 30 day window, and has unreturned quantity.
@@ -369,7 +369,7 @@ These were added in a review before publication and are covered by tests in
 | Risk | Control | Where |
 | --- | --- | --- |
 | Paying without shipping or tax | Payment needs a pending draft order the cart is locked to; the captured amount is the draft total | `ordersCreate.ts`, `checkoutDraft.ts` |
-| Client confirming real fulfilment | No client flag; only production with auto confirm configured on the server | `ordersCreate.ts` |
+| Client confirming real fulfillment | No client flag; only production with auto confirm configured on the server | `ordersCreate.ts` |
 | Unlimited OpenAI spend | Per account, per IP and total daily caps; guest token cap per IP. Fails closed if the counter store is down | `util/rateLimit.ts` |
 | Prompt abuse | Base prompt built on the server; every caller string capped and moderated | `workerCartoonize.ts` |
 | Unauthenticated webhooks | Printful and Shippo refuse calls unless a token or secret is configured and matches (constant time); Stripe verifies signatures | `util/webhookAuth.ts`, `webhooksStripe.ts` |
@@ -383,8 +383,8 @@ These were added in a review before publication and are covered by tests in
 
 - **Queues over request time.** Cartoon and mockup work is slow and rate
   limited, so the API answers quickly and clients poll or get a push.
-- **Payment capture is manual.** A card is authorised first, then captured only
-  after the order checks pass, so a failed fulfilment step can release the hold.
+- **Payment capture is manual.** A card is authorized first, then captured only
+  after the order checks pass, so a failed fulfillment step can release the hold.
 - **One function app per risk profile.** CPU heavy rendering lives in its own app
   with no public routes, so it cannot be hit by API abuse and can scale to zero.
 - **Shared code as a workspace package.** `@petapp/common` keeps Cosmos and blob

@@ -21,8 +21,8 @@ the Azure infrastructure that ran them.
    stickers are rendered in the background, either by Printful or locally with
    `sharp`, and the app is notified when they are ready.
 4. **Check out.** A draft order gets real shipping and tax from Printful, the
-   card is authorised with Stripe, then captured once the order passes its checks.
-5. **Fulfil and track.** Printful prints and ships; Shippo tracks the parcel and
+   card is authorized with Stripe, then captured once the order passes its checks.
+5. **Fulfill and track.** Printful prints and ships; Shippo tracks the parcel and
    issues return labels. Webhooks keep the order timeline up to date.
 
 Visitors can do all of this as guests, then sign in later with Microsoft Entra
@@ -57,7 +57,7 @@ order states, identity, data stores, infrastructure) are in
 | API | Azure Functions v4 (Node 22, TypeScript), HTTP and storage-queue triggers |
 | Data | Azure Cosmos DB (NoSQL), Azure Blob Storage and Queues |
 | AI | OpenAI image editing and moderation, Azure AI Vision brand detection |
-| Fulfilment | Printful (orders, mockups), Shippo (tracking, return labels) |
+| Fulfillment | Printful (orders, mockups), Shippo (tracking, return labels) |
 | Identity | Microsoft Entra External ID for users; signed guest tokens (`jose`) |
 | Images | `sharp` for local mockup rendering |
 | Infrastructure | Bicep, GitHub Actions workflows (examples), Key Vault, private endpoints, Application Insights |
