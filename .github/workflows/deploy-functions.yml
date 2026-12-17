@@ -1,0 +1,507 @@
+name: Deploy Functions
+
+on:
+  push:
+    tags:
+      - release-dev-*
+      - release-test-*
+      - release-prod-*
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: Target environment (dev/test/prod)
+        required: true
+        type: choice
+        options:
+          - dev
+          - test
+          - prod
+
+env:
+  AZURE_SUBSCRIPTION_ID: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+  AZURE_CREDENTIALS: ${{ secrets.AZURE_CREDENTIALS }}
+
+jobs:
+  determine-env:
+    runs-on: ubuntu-latest
+    outputs:
+      env: ${{ steps.set-env.outputs.env }}
+      resourceGroup: ${{ steps.set-env.outputs.resourceGroup }}
+      functionApp: ${{ steps.set-env.outputs.functionApp }}
+      mockupFunctionApp: ${{ steps.set-env.outputs.mockupFunctionApp }}
+      keyVaultName: ${{ steps.set-env.outputs.keyVaultName }}
+    steps:
+      - name: Resolve environment
+        id: set-env
+        shell: bash
+        run: |
+          set -euo pipefail
+          ENV_INPUT="${{ github.event.inputs.environment }}"
+          REF="${GITHUB_REF}"
+
+          if [[ -n "$ENV_INPUT" ]]; then
+            ENVIRONMENT="$ENV_INPUT"
+          elif [[ "$REF" == refs/tags/release-dev-* ]]; then
+            ENVIRONMENT="dev"
+          elif [[ "$REF" == refs/tags/release-test-* ]]; then
+            ENVIRONMENT="test"
+          elif [[ "$REF" == refs/tags/release-prod-* ]]; then
+            ENVIRONMENT="prod"
+          else
+            echo "Unsupported ref $REF. Provide environment via workflow_dispatch."
+            exit 1
+          fi
+
+          case "$ENVIRONMENT" in
+            dev)
+              RG="rg-petapp-dev"
+              FUNC_NAME="func-petapp-dev"
+              MOCKUP_FUNC_NAME="func-petapp-mockups-dev"
+              KV_NAME="kv-petapp-dev"
+              ;;
+            test)
+              RG="rg-petapp-test"
+              FUNC_NAME="func-petapp-test"
+              MOCKUP_FUNC_NAME="func-petapp-mockups-test"
+              KV_NAME="kv-petapp-test"
+              ;;
+            prod)
+              RG="rg-petapp-prod"
+              FUNC_NAME="func-petapp-prod"
+              MOCKUP_FUNC_NAME="func-petapp-mockups-prod"
+              KV_NAME="kv-petapp-prod"
+              ;;
+            *)
+              echo "Unknown environment: $ENVIRONMENT"
+              exit 1
+              ;;
+          esac
+
+          echo "env=${ENVIRONMENT}" >> "$GITHUB_OUTPUT"
+          echo "resourceGroup=${RG}" >> "$GITHUB_OUTPUT"
+          echo "functionApp=${FUNC_NAME}" >> "$GITHUB_OUTPUT"
+          echo "mockupFunctionApp=${MOCKUP_FUNC_NAME}" >> "$GITHUB_OUTPUT"
+          echo "keyVaultName=${KV_NAME}" >> "$GITHUB_OUTPUT"
+
+  build-and-deploy:
+    name: Deploy functions
+    runs-on: ubuntu-latest
+    needs: determine-env
+    environment: ${{ needs.determine-env.outputs.env }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Require webhook tokens
+        env:
+          PRINTFUL_WEBHOOK_TOKEN: ${{ secrets.PRINTFUL_WEBHOOK_TOKEN }}
+          SHIPPO_WEBHOOK_TOKEN: ${{ secrets.SHIPPO_WEBHOOK_TOKEN }}
+        run: |
+          set -euo pipefail
+          missing=0
+          for name in PRINTFUL_WEBHOOK_TOKEN SHIPPO_WEBHOOK_TOKEN; do
+            if [[ -z "${!name:-}" || "${!name}" == "null" ]]; then
+              echo "::error::${name} is not set; the webhook would reject every call."
+              missing=1
+            fi
+          done
+          exit "$missing"
+
+      - name: Azure login
+        uses: azure/login@v2
+        with:
+          creds: ${{ env.AZURE_CREDENTIALS }}
+
+      - name: Set subscription
+        run: az account set --subscription "${{ env.AZURE_SUBSCRIPTION_ID }}"
+
+      - name: Install Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version-file: '.nvmrc'
+          cache: 'npm'
+          cache-dependency-path: package-lock.json
+
+      - name: Install workspace dependencies
+        run: npm ci
+
+      - name: Build Common module
+        run: npm run build --workspace @petapp/common
+
+      - name: Run Common unit tests
+        run: npm test --workspace @petapp/common -- --runInBand
+
+      - name: Run Function App unit tests
+        run: npm test --workspace @petapp/functions -- --runInBand
+
+      - name: Run Mockups unit tests
+        run: npm test --workspace @petapp/mockups -- --runInBand
+
+      - name: Build Function App bundle
+        run: npm run build --workspace @petapp/functions
+
+      - name: Build Mockups App bundle
+        run: npm run build --workspace @petapp/mockups
+
+      - name: Create Functions deployment package
+        working-directory: services/functions
+        env:
+          ARCHIVE_PATH: ${{ github.workspace }}/functionapp.zip
+        run: |
+          # Copy common module built files to node_modules
+          mkdir -p node_modules/@petapp
+          cp -r ../common node_modules/@petapp/common
+          # Copy root node_modules
+          rsync -a ../../node_modules/ node_modules/ --exclude @petapp
+          zip -r functionapp.zip host.json dist node_modules package*.json -x "local.settings.json"
+          mv functionapp.zip "$ARCHIVE_PATH"
+
+      - name: Create Mockups deployment package
+        working-directory: services/mockups
+        env:
+          ARCHIVE_PATH: ${{ github.workspace }}/mockupapp.zip
+        run: |
+          # Copy common module built files to node_modules
+          mkdir -p node_modules/@petapp
+          cp -r ../common node_modules/@petapp/common
+          # Copy root node_modules
+          rsync -a ../../node_modules/ node_modules/ --exclude @petapp
+          zip -r mockupapp.zip host.json dist node_modules package*.json -x "local.settings.json"
+          mv mockupapp.zip "$ARCHIVE_PATH"
+
+      - name: Deploy Function App code
+        run: |
+          set -euo pipefail
+          max_attempts=3
+          attempt=1
+          while true; do
+            echo "Starting zip deploy attempt ${attempt}/${max_attempts}..."
+            if az functionapp deployment source config-zip \
+              --resource-group "${{ needs.determine-env.outputs.resourceGroup }}" \
+              --name "${{ needs.determine-env.outputs.functionApp }}" \
+              --src "functionapp.zip"; then
+              echo "Zip deploy succeeded on attempt ${attempt}."
+              break
+            fi
+
+            if [[ "$attempt" -ge "$max_attempts" ]]; then
+              echo "Zip deploy failed after ${attempt} attempts."
+              exit 1
+            fi
+
+            wait_seconds=$((15 * attempt))
+            echo "Zip deploy failed (attempt ${attempt}). Retrying in ${wait_seconds}s..."
+            sleep "${wait_seconds}"
+            attempt=$((attempt + 1))
+          done
+
+      - name: Deploy Mockup Function App code (if exists)
+        continue-on-error: true
+        run: |
+          set -euo pipefail
+          MOCKUP_APP="${{ needs.determine-env.outputs.mockupFunctionApp }}"
+          RG="${{ needs.determine-env.outputs.resourceGroup }}"
+
+          # Check if the mockup function app exists
+          if ! az functionapp show --name "$MOCKUP_APP" --resource-group "$RG" &>/dev/null; then
+            echo "Mockup Function App '$MOCKUP_APP' does not exist, skipping deployment."
+            exit 0
+          fi
+
+          echo "Deploying to Mockup Function App: $MOCKUP_APP"
+          max_attempts=3
+          attempt=1
+          while true; do
+            echo "Starting zip deploy attempt ${attempt}/${max_attempts}..."
+            if az functionapp deployment source config-zip \
+              --resource-group "$RG" \
+              --name "$MOCKUP_APP" \
+              --src "mockupapp.zip"; then
+              echo "Mockup Function App zip deploy succeeded on attempt ${attempt}."
+              break
+            fi
+
+            if [[ "$attempt" -ge "$max_attempts" ]]; then
+              echo "Mockup Function App zip deploy failed after ${attempt} attempts."
+              exit 1
+            fi
+
+            wait_seconds=$((15 * attempt))
+            echo "Zip deploy failed (attempt ${attempt}). Retrying in ${wait_seconds}s..."
+            sleep "${wait_seconds}"
+            attempt=$((attempt + 1))
+          done
+
+      - name: Ensure Printful webhook
+        env:
+          FUNCTION_APP: ${{ needs.determine-env.outputs.functionApp }}
+          RESOURCE_GROUP: ${{ needs.determine-env.outputs.resourceGroup }}
+          PRINTFUL_API_KEY: ${{ secrets.PRINTFUL_API_KEY }}
+          PRINTFUL_WEBHOOK_TOKEN: ${{ secrets.PRINTFUL_WEBHOOK_TOKEN }}
+        run: |
+          set -euo pipefail
+          if [[ -z "${PRINTFUL_API_KEY:-}" || "${PRINTFUL_API_KEY}" == "null" ]]; then
+            echo "No Printful API key provided; skipping webhook provisioning."
+            exit 0
+          fi
+
+          base_url="https://${FUNCTION_APP}.example.invalid/api/webhooks/printful"
+          if [[ -n "${PRINTFUL_WEBHOOK_TOKEN:-}" && "${PRINTFUL_WEBHOOK_TOKEN}" != "null" ]]; then
+            webhook_url="${base_url}?token=${PRINTFUL_WEBHOOK_TOKEN}"
+          else
+            webhook_url="$base_url"
+          fi
+
+          store_id=$(az functionapp config appsettings list \
+            --name "$FUNCTION_APP" \
+            --resource-group "$RESOURCE_GROUP" \
+            --query "[?name=='PRINTFUL_STORE_ID'].value | [0]" -o tsv)
+
+          if [[ -z "$store_id" ]]; then
+            echo "::warning::PRINTFUL_STORE_ID not configured on $FUNCTION_APP; skipping webhook provisioning."
+            exit 0
+          fi
+
+          types_json=$(jq -n '[
+            "order_created",
+            "order_updated",
+            "order_failed",
+            "order_put_hold",
+            "order_put_hold_approval",
+            "order_remove_hold",
+            "order_canceled",
+            "order_refunded",
+            "package_shipped",
+            "package_returned"
+          ]')
+
+          status=$(curl --silent --show-error --output /tmp/printful-webhook.json \
+            -w "%{http_code}" \
+            -H "Authorization: Bearer ${PRINTFUL_API_KEY}" \
+            -H "X-PF-Store-Id: ${store_id}" \
+            https://api.printful.com/webhooks || true)
+
+          if [[ "$status" != "200" ]]; then
+            echo "::warning::Unable to query Printful webhooks (status=$status). Skipping auto-provision."
+            cat /tmp/printful-webhook.json || true
+            exit 0
+          fi
+
+          current=$(cat /tmp/printful-webhook.json)
+          if [[ -z "$current" ]]; then
+            echo "::warning::Unexpected empty response from Printful webhooks API; skipping auto-provision."
+            exit 0
+          fi
+
+          if ! jq empty <<<"$current" >/dev/null 2>&1; then
+            echo "::warning::Printful webhooks API returned non-JSON response; skipping auto-provision."
+            cat /tmp/printful-webhook.json || true
+            exit 0
+          fi
+
+          needs_update=$(jq --arg url "$webhook_url" --argjson desired "$types_json" '
+            if type != "object" then
+              true
+            else
+              .result as $res | if ($res | type) != "object" then
+                true
+              else
+                (($res.url // "") != $url) or
+                ([ $desired[] | select( (($res.types // []) | index(.)) == null ) ] | length > 0)
+              end
+            end
+          ' <<<"$current")
+
+          if [[ "$needs_update" == "true" ]]; then
+            payload=$(jq -n --arg url "$webhook_url" --argjson types "$types_json" '{url: $url, types: $types}')
+            post_status=$(curl --silent --show-error -o /tmp/printful-webhook-set.json -w "%{http_code}" \
+              -H "Authorization: Bearer ${PRINTFUL_API_KEY}" \
+              -H "X-PF-Store-Id: ${store_id}" \
+              -H "Content-Type: application/json" \
+              -X POST \
+              --data "$payload" \
+              https://api.printful.com/webhooks || true)
+            if [[ "$post_status" == "200" ]]; then
+              echo "Updated Printful webhook for store ${store_id} -> ${webhook_url}"
+            else
+              echo "::warning::Failed to configure Printful webhook (status=$post_status)"
+              cat /tmp/printful-webhook-set.json || true
+            fi
+          else
+            echo "Printful webhook already up to date for store ${store_id}"
+          fi
+
+      - name: Ensure Stripe webhook
+        env:
+          ENVIRONMENT: ${{ needs.determine-env.outputs.env }}
+          FUNCTION_APP: ${{ needs.determine-env.outputs.functionApp }}
+          KEYVAULT_NAME: ${{ needs.determine-env.outputs.keyVaultName }}
+          STRIPE_SECRET_KEY: ${{ secrets.STRIPE_SECRET_KEY }}
+        run: |
+          set -euo pipefail
+          stripe_key="${STRIPE_SECRET_KEY:-}"
+          stripe_version="2025-07-30.basil"
+          if [[ -z "$stripe_key" || "$stripe_key" == "null" ]]; then
+            echo "::warning::Stripe API key not provided; skipping Stripe webhook provisioning."
+            exit 0
+          fi
+
+          base_url="https://${FUNCTION_APP}.example.invalid/api/webhooks/stripe"
+
+          tmp_response=$(mktemp)
+          status=$(curl --silent --show-error --output "$tmp_response" -w "%{http_code}" \
+            -u "$stripe_key:" \
+            -H "Stripe-Version: ${stripe_version}" \
+            "https://api.stripe.com/v1/webhook_endpoints?limit=100" || true)
+          if [[ "${status:0:1}" != "2" ]]; then
+            echo "::warning::Unable to query Stripe webhooks (status=$status). Skipping Stripe webhook provisioning."
+            cat "$tmp_response" || true
+            rm -f "$tmp_response"
+            exit 0
+          fi
+          list_payload=$(cat "$tmp_response")
+          rm -f "$tmp_response"
+
+          endpoint_id=$(jq -r --arg url "$base_url" '.data[]? | select(.url == $url) | .id' <<<"$list_payload" | head -n1)
+
+          if [[ -z "$endpoint_id" || "$endpoint_id" == "null" ]]; then
+            create_tmp=$(mktemp)
+            create_status=$(curl --silent --show-error --output "$create_tmp" -w "%{http_code}" \
+              -u "$stripe_key:" \
+              -H "Stripe-Version: ${stripe_version}" \
+              -X POST https://api.stripe.com/v1/webhook_endpoints \
+              -d "url=$base_url" \
+              -d "enabled_events[]=payment_intent.succeeded" \
+              -d "enabled_events[]=payment_intent.payment_failed" \
+              -d "enabled_events[]=charge.refunded" || true)
+            if [[ "${create_status:0:1}" != "2" ]]; then
+              echo "::warning::Failed to create Stripe webhook (status=$create_status)."
+              cat "$create_tmp" || true
+              rm -f "$create_tmp"
+              exit 0
+            fi
+            create_payload=$(cat "$create_tmp")
+            rm -f "$create_tmp"
+            endpoint_id=$(jq -r '.id // empty' <<<"$create_payload")
+            if [[ -z "$endpoint_id" || "$endpoint_id" == "null" ]]; then
+              echo "::warning::Stripe webhook creation response missing id."
+              exit 0
+            fi
+            new_secret=$(jq -r '.secret // empty' <<<"$create_payload")
+            if [[ -z "$new_secret" || "$new_secret" == "null" ]]; then
+              echo "::warning::Stripe webhook creation response missing secret; Key Vault not updated."
+            elif [[ -z "${KEYVAULT_NAME:-}" ]]; then
+              echo "::warning::Key Vault unavailable; cannot store Stripe webhook secret."
+            else
+              az keyvault secret set --vault-name "$KEYVAULT_NAME" --name STRIPE-WEBHOOK-SECRET --value "$new_secret" >/dev/null
+              echo "Created Stripe webhook ${endpoint_id} and stored secret in Key Vault."
+            fi
+            echo "Created Stripe webhook ${endpoint_id}"
+          else
+            update_tmp=$(mktemp)
+            update_status=$(curl --silent --show-error --output "$update_tmp" -w "%{http_code}" \
+              -u "$stripe_key:" \
+              -H "Stripe-Version: ${stripe_version}" \
+              -X POST "https://api.stripe.com/v1/webhook_endpoints/${endpoint_id}" \
+              -d "url=$base_url" \
+              -d "enabled_events[]=payment_intent.succeeded" \
+              -d "enabled_events[]=payment_intent.payment_failed" \
+              -d "enabled_events[]=charge.refunded" || true)
+            if [[ "${update_status:0:1}" != "2" ]]; then
+              echo "::warning::Failed to update Stripe webhook (status=$update_status)."
+              cat "$update_tmp" || true
+              rm -f "$update_tmp"
+              exit 0
+            fi
+            rm -f "$update_tmp"
+          fi
+
+          echo "Stripe webhook configured (id=${endpoint_id})."
+
+      - name: Ensure Shippo webhook
+        env:
+          ENVIRONMENT: ${{ needs.determine-env.outputs.env }}
+          FUNCTION_APP: ${{ needs.determine-env.outputs.functionApp }}
+          SHIPPO_API_KEY: ${{ secrets.SHIPPO_API_KEY }}
+          SHIPPO_WEBHOOK_TOKEN: ${{ secrets.SHIPPO_WEBHOOK_TOKEN }}
+        run: |
+          set -euo pipefail
+
+          shippo_key="${SHIPPO_API_KEY:-}"
+          if [[ -z "$shippo_key" || "$shippo_key" == "null" ]]; then
+            echo "::warning::Shippo API key not provided; skipping Shippo webhook provisioning."
+            exit 0
+          fi
+
+          case "${ENVIRONMENT}" in
+            dev)
+              is_test_flag=true
+              ;;
+            *)
+              is_test_flag=false
+              ;;
+          esac
+
+          base_url="https://${FUNCTION_APP}.example.invalid/api/webhooks/shippo"
+          if [[ -n "${SHIPPO_WEBHOOK_TOKEN:-}" && "${SHIPPO_WEBHOOK_TOKEN}" != "null" ]]; then
+            base_url="${base_url}?token=${SHIPPO_WEBHOOK_TOKEN}"
+          fi
+
+          list_tmp=$(mktemp)
+          status=$(curl --silent --show-error --output "$list_tmp" -w "%{http_code}" \
+            -H "Authorization: ShippoToken ${shippo_key}" \
+            https://api.goshippo.com/webhooks/ || true)
+          if [[ "${status:0:1}" != "2" ]]; then
+            echo "::warning::Unable to query Shippo webhooks (status=$status). Skipping Shippo webhook provisioning."
+            cat "$list_tmp" || true
+            rm -f "$list_tmp"
+            exit 0
+          fi
+          list_payload=$(cat "$list_tmp")
+          rm -f "$list_tmp"
+
+          webhook_id=$(jq -r --arg url "$base_url" '.results[]? | select(.url == $url) | .object_id' <<<"$list_payload" | head -n1)
+
+          payload=$(jq -n \
+            --arg url "$base_url" \
+            --arg event "track_updated" \
+            --argjson is_test $([[ "$is_test_flag" == "true" ]] && echo true || echo false) \
+            '{event:$event,url:$url,active:true,is_test:$is_test}')
+
+          if [[ -z "$webhook_id" || "$webhook_id" == "null" ]]; then
+            create_tmp=$(mktemp)
+            create_status=$(curl --silent --show-error --output "$create_tmp" -w "%{http_code}" \
+              -H "Authorization: ShippoToken ${shippo_key}" \
+              -H "Content-Type: application/json" \
+              -X POST https://api.goshippo.com/webhooks/ \
+              -d "$payload" || true)
+            if [[ "${create_status:0:1}" != "2" ]]; then
+              echo "::warning::Failed to create Shippo webhook (status=$create_status)."
+              cat "$create_tmp" || true
+              rm -f "$create_tmp"
+              exit 0
+            fi
+            webhook_id=$(jq -r '.object_id // empty' <"$create_tmp")
+            rm -f "$create_tmp"
+            if [[ -z "$webhook_id" || "$webhook_id" == "null" ]]; then
+              echo "::warning::Shippo webhook creation response missing object_id."
+              exit 0
+            fi
+            echo "Created Shippo webhook ${webhook_id}"
+          else
+            update_tmp=$(mktemp)
+            update_status=$(curl --silent --show-error --output "$update_tmp" -w "%{http_code}" \
+              -H "Authorization: ShippoToken ${shippo_key}" \
+              -H "Content-Type: application/json" \
+              -X PUT "https://api.goshippo.com/webhooks/${webhook_id}" \
+              -d "$payload" || true)
+            if [[ "${update_status:0:1}" != "2" ]]; then
+              echo "::warning::Failed to update Shippo webhook (status=$update_status)."
+              cat "$update_tmp" || true
+              rm -f "$update_tmp"
+              exit 0
+            fi
+            rm -f "$update_tmp"
+          fi
+
+          echo "Shippo webhook configured (id=${webhook_id})."

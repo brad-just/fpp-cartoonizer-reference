@@ -1,0 +1,22 @@
+{
+  "expo": {
+    "name": "Furrywise Web",
+    "slug": "furrywise-web",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "scheme": "furrywise-web",
+    "plugins": ["expo-router"],
+    "web": {
+      "bundler": "metro",
+      "output": "static",
+      "favicon": "./assets/favicon-circle.png"
+    },
+    "extra": {
+      "B2C_TENANT": "contoso.onmicrosoft.com",
+      "B2C_TENANT_ID": "00000000-0000-0000-0000-000000000000",
+      "B2C_DOMAIN": "contoso.ciamlogin.com",
+      "B2C_POLICY": "B2C_1_susi",
+      "B2C_CLIENT_ID": "11111111-1111-1111-1111-111111111111"
+    }
+  }
+}

@@ -1,0 +1,34 @@
+{
+  "version": "2.0",
+  "extensionBundle": {
+    "id": "Microsoft.Azure.Functions.ExtensionBundle",
+    "version": "[4.*, 5.0.0)"
+  },
+  "extensions": {
+    "queues": {
+      "messageEncoding": "none",
+      "batchSize": 4,
+      "newBatchThreshold": 2,
+      "maxPollingInterval": "00:00:02",
+      "visibilityTimeout": "00:03:00"
+    }
+  },
+  "functionTimeout": "00:05:00",
+  "logging": {
+    "logLevel": {
+      "default": "Information",
+      "Function": "Information",
+      "Host.Results": "Error",
+      "Host.Aggregator": "Error",
+      "Azure.Core": "Warning",
+      "Azure.Storage": "Warning",
+      "Azure": "Warning"
+    },
+    "applicationInsights": {
+      "samplingSettings": {
+        "isEnabled": true,
+        "maxTelemetryItemsPerSecond": 5
+      }
+    }
+  }
+}

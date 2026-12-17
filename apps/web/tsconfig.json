@@ -1,0 +1,13 @@
+{
+  "extends": "expo/tsconfig.base",
+  "compilerOptions": {
+    "strict": true,
+    "baseUrl": ".",
+    "paths": {
+      "@shared/*": ["../mobile/src/*"],
+      "@web/*": ["src/*"],
+      "@/*": ["../mobile/src/*"],
+      "expo-secure-store": ["src/stubs/secureStore"]
+    }
+  }
+}

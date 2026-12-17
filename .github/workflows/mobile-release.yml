@@ -1,0 +1,156 @@
+name: Mobile Production Delivery
+
+on:
+  release:
+    types:
+      - published
+  workflow_dispatch:
+    inputs:
+      submit_to_stores:
+        description: "Set to false to create signed artifacts without shipping them"
+        default: "true"
+        type: choice
+        options:
+          - "true"
+          - "false"
+      deploy_ios:
+        description: "Build and (optionally) submit the iOS app"
+        default: true
+        type: boolean
+      deploy_android:
+        description: "Build and (optionally) submit the Android app"
+        default: true
+        type: boolean
+
+env:
+  NODE_VERSION: "22.18.0"
+  EXPO_PUBLIC_STRIPE_PUBLISHABLE_KEY: ${{ vars.EXPO_PUBLIC_STRIPE_PUBLISHABLE_KEY }}
+
+jobs:
+  eas-production:
+    name: Build & Ship Store Releases
+    runs-on: ubuntu-latest
+    environment:
+      name: mobile-production
+    defaults:
+      run:
+        shell: bash
+    env:
+      EXPO_TOKEN: ${{ secrets.MOBILE_PRODUCTION_EXPO_TOKEN }}
+      APPLE_TEAM_ID: ${{ secrets.MOBILE_APPLE_TEAM_ID }}
+      ASC_APP_ID: ${{ secrets.MOBILE_PRODUCTION_ASC_APP_ID }}
+      APP_STORE_CONNECT_KEY_ID: ${{ secrets.MOBILE_PRODUCTION_ASC_API_KEY_ID }}
+      APP_STORE_CONNECT_ISSUER_ID: ${{ secrets.MOBILE_PRODUCTION_ASC_API_KEY_ISSUER_ID }}
+      APP_STORE_CONNECT_KEY_BASE64: ${{ secrets.MOBILE_PRODUCTION_ASC_API_KEY }}
+      GOOGLE_SERVICE_ACCOUNT_JSON: ${{ secrets.MOBILE_PRODUCTION_GOOGLE_SERVICE_ACCOUNT_JSON }}
+      APPLE_API_KEY_PATH: ${{ github.workspace }}/apps/mobile/apple-api-key.p8
+      GOOGLE_SERVICE_ACCOUNT_PATH: ${{ github.workspace }}/apps/mobile/google-service-account.json
+      EXPO_APPLE_TEAM_ID: ${{ secrets.MOBILE_APPLE_TEAM_ID }}
+      EXPO_ASC_APP_ID: ${{ secrets.MOBILE_PRODUCTION_ASC_APP_ID }}
+      EXPO_APPLE_APP_STORE_CONNECT_API_KEY_ID: ${{ secrets.MOBILE_PRODUCTION_ASC_API_KEY_ID }}
+      EXPO_APPLE_APP_STORE_CONNECT_API_KEY_ISSUER_ID: ${{ secrets.MOBILE_PRODUCTION_ASC_API_KEY_ISSUER_ID }}
+      EXPO_APPLE_APP_STORE_CONNECT_API_KEY_PATH: ${{ github.workspace }}/apps/mobile/apple-api-key.p8
+      EAS_APPLE_APP_STORE_CONNECT_API_KEY_ID: ${{ secrets.MOBILE_PRODUCTION_ASC_API_KEY_ID }}
+      EAS_APPLE_APP_STORE_CONNECT_API_KEY_ISSUER: ${{ secrets.MOBILE_PRODUCTION_ASC_API_KEY_ISSUER_ID }}
+      EAS_APPLE_APP_STORE_CONNECT_API_KEY_PATH: ${{ github.workspace }}/apps/mobile/apple-api-key.p8
+      SUBMIT_TO_STORES: ${{ github.event_name == 'workflow_dispatch' && github.event.inputs.submit_to_stores == 'false' && 'false' || 'true' }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Authenticate with Expo
+        uses: expo/expo-github-action@v8
+        with:
+          eas-version: latest
+          token: ${{ env.EXPO_TOKEN }}
+          working-directory: apps/mobile
+
+      - name: Run unit tests
+        run: npm --workspace apps/mobile run test --if-present
+
+      - name: Prepare submission credentials
+        run: |
+          set -eo pipefail
+          if [ -n "${APP_STORE_CONNECT_KEY_BASE64}" ]; then
+            if printf '%s' "${APP_STORE_CONNECT_KEY_BASE64}" | grep -q "BEGIN"; then
+              printf '%s\n' "${APP_STORE_CONNECT_KEY_BASE64}" > "${APPLE_API_KEY_PATH}"
+            else
+              printf '%s' "${APP_STORE_CONNECT_KEY_BASE64}" | base64 --decode --ignore-garbage > "${APPLE_API_KEY_PATH}"
+            fi
+            chmod 600 "${APPLE_API_KEY_PATH}"
+          fi
+          if [ -n "${GOOGLE_SERVICE_ACCOUNT_JSON}" ]; then
+            printf '%s' "${GOOGLE_SERVICE_ACCOUNT_JSON}" > "${GOOGLE_SERVICE_ACCOUNT_PATH}"
+            chmod 600 "${GOOGLE_SERVICE_ACCOUNT_PATH}"
+          fi
+
+      - name: Build iOS production artifacts
+        if: ${{ github.event_name != 'workflow_dispatch' || github.event.inputs.deploy_ios != 'false' }}
+        id: build_ios
+        run: |
+          cd apps/mobile
+          BUILD=$(eas build --profile production --platform ios --non-interactive --json)
+          BUILD_ID=$(echo "${BUILD}" | jq -r 'if type=="array" then .[0].id else .id end')
+          BUILD_URL=$(echo "${BUILD}" | jq -r 'if type=="array" then .[0].buildUrl else .buildUrl end')
+          echo "id=${BUILD_ID}" >> "${GITHUB_OUTPUT}"
+          echo "url=${BUILD_URL}" >> "${GITHUB_OUTPUT}"
+          echo "iOS production build: ${BUILD_URL}"
+
+      - name: Build Android production artifacts
+        if: ${{ github.event_name != 'workflow_dispatch' || github.event.inputs.deploy_android != 'false' }}
+        id: build_android
+        run: |
+          cd apps/mobile
+          BUILD=$(eas build --profile production --platform android --non-interactive --json)
+          BUILD_ID=$(echo "${BUILD}" | jq -r 'if type=="array" then .[0].id else .id end')
+          BUILD_URL=$(echo "${BUILD}" | jq -r 'if type=="array" then .[0].buildUrl else .buildUrl end')
+          echo "id=${BUILD_ID}" >> "${GITHUB_OUTPUT}"
+          echo "url=${BUILD_URL}" >> "${GITHUB_OUTPUT}"
+          echo "Android production build: ${BUILD_URL}"
+
+      - name: Submit to App Store Connect
+        if: ${{ env.SUBMIT_TO_STORES == 'true' && (github.event_name != 'workflow_dispatch' || github.event.inputs.deploy_ios != 'false') }}
+        run: |
+          cd apps/mobile
+          eas submit --platform ios \
+            --id "${{ steps.build_ios.outputs.id }}" \
+            --non-interactive
+
+      - name: Submit to Google Play Production
+        if: ${{ env.SUBMIT_TO_STORES == 'true' && (github.event_name != 'workflow_dispatch' || github.event.inputs.deploy_android != 'false') }}
+        run: |
+          cd apps/mobile
+          eas submit --platform android \
+            --id "${{ steps.build_android.outputs.id }}" \
+            --non-interactive
+
+      - name: Publish release summary
+        run: |
+          {
+            echo "### Production builds"
+            echo ""
+            if [ -n "${{ steps.build_ios.outputs.url }}" ]; then
+              echo "- iOS: ${{ steps.build_ios.outputs.url }}"
+            else
+              echo "- iOS build skipped"
+            fi
+            if [ -n "${{ steps.build_android.outputs.url }}" ]; then
+              echo "- Android: ${{ steps.build_android.outputs.url }}"
+            else
+              echo "- Android build skipped"
+            fi
+            if [ "${SUBMIT_TO_STORES}" = "false" ]; then
+              echo ""
+              echo "Store submissions were skipped (submit_to_stores=false)."
+            fi
+          } >> "${GITHUB_STEP_SUMMARY}"

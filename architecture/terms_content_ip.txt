@@ -1,0 +1,164 @@
+
+---
+
+## 2) Terms / Content & IP policy (text document, no return-licensing)
+
+Below is a plain-English **“User Content & IP”** section for your Terms. You can either:
+
+- Embed this as a dedicated section inside a larger “Terms of Use” for **Furrywise Pet Products LLC**, or  
+- Split it into a main Terms doc plus a separate “Content & IP Rules” page.
+
+I’ll keep it as one coherent block so you can copy/paste and adapt. (No return-triggered license; only the basic license needed to run the service.)
+
+```text
+FURRYWISE PET PRODUCTS LLC – USER CONTENT & IP RULES
+
+Last updated: [DATE]
+
+1. What Furrywise does
+
+Furrywise Pet Products LLC (“Furrywise”, “we”, “our”, or “us”) provides mobile apps, websites, and related services that let you:
+
+- upload photos and other content,
+- generate AI-created cartoon artwork of pets, and
+- order physical products (like prints, shirts, and mugs) that use that artwork.
+
+These User Content & IP Rules explain who owns what, what you are allowed to upload or generate, and what we can do if there is a problem with intellectual property (“IP”) such as copyright or trademarks.
+
+By using our services, you agree to these Rules as part of our overall Terms of Use.
+
+2. Who owns what
+
+You own your content.
+
+You keep whatever rights you have in:
+
+- the photos and other content you upload (“Your Uploads”),
+- the prompts or text you type in (“Your Prompts”), and
+- the designs and images created using our tools, including AI-generated artwork (“Your Designs”).
+
+We own the platform.
+
+Furrywise owns the services themselves, including the app, website, underlying software and code, designs, logos, trademarks, and overall look and feel. You do not acquire any rights in our IP by using the services.
+
+Because the law around AI-generated content is still evolving, we cannot promise that every AI-created image or design will qualify for copyright protection or that you will be able to register or enforce IP rights in it. You are responsible for deciding how to use Your Designs and should seek your own legal advice if needed.
+
+3. What you are not allowed to upload or generate
+
+To keep the services safe and to respect other people’s IP and rights, you agree that you will not upload, generate, or order products that contain any of the following:
+
+(a) Logos, brand names, and branded designs
+
+- Company or product logos (for example, technology brands, fashion brands, auto makers, or food and beverage brands).
+- Product packaging or designs that clearly refer to a real-world brand (for example, distinctive soda cans, fast-food packaging, or similar trade dress).
+
+(b) Sports teams and entertainment properties
+
+- Professional or college team names, logos, or mascots.
+- Official league logos (such as NFL, NBA, MLB, NHL, or similar).
+- Famous characters from movies, TV shows, games, comics, or books (for example, Disney, Marvel, anime, or game characters).
+
+(c) Third-party artwork, photos, and other copyrighted material
+
+- Artwork, graphics, photos, or designs created by someone else, unless you have a clear written license or permission that allows you to use them in this way.
+- Traced, copied, or derivative versions of copyrighted works that you do not own and are not licensed to use.
+
+(d) Content that violates other rights
+
+- Content that uses another person’s name, image, or likeness in a way that violates their privacy, publicity, or other personal rights, especially when used for commercial or promotional purposes.
+- Content that includes confidential information or trade secrets that you are not authorized to share.
+
+(e) Illegal, harmful, or otherwise inappropriate content
+
+- Content that is illegal, fraudulent, defamatory, harassing, threatening, hateful, discriminatory, or otherwise objectionable.
+- Sexually explicit content involving minors or anyone who appears to be a minor, or any content that exploits or harms others.
+
+If you are not sure whether something is allowed, you should assume it is not and leave it out.
+
+4. Your promises to us
+
+You make the following promises (also called “representations and warranties”) to Furrywise:
+
+- You either own Your Uploads, Your Prompts, and Your Designs, or you have a valid license or explicit permission to use them with our services and to create products from them.
+- Your Uploads, Your Prompts, and Your Designs do not infringe any third-party rights, including copyright, trademark, design rights, privacy rights, and rights of publicity.
+- You will not attempt to bypass or disable any safety filters or content controls we put in place, including by hiding logos or protected content in background details.
+- You will comply with all applicable laws when using the services.
+
+If any of these promises turn out to be untrue and we receive a claim or complaint related to Your Uploads, Your Prompts, or Your Designs, you agree (where allowed by law) to be responsible for that claim and for any costs or damages we reasonably incur because of it. This is sometimes called “indemnification”.
+
+5. License you give to Furrywise
+
+To operate the services and fulfill your orders, you grant Furrywise a limited license to use Your Uploads, Your Prompts, and Your Designs.
+
+You grant Furrywise Pet Products LLC a non-exclusive, worldwide, royalty-free license to:
+
+- host, store, cache, and back up Your Uploads, Your Prompts, and Your Designs;
+- display them in the app, website, and any related interfaces (for example, previews, thumbnails, and mockups);
+- modify them as reasonably needed to provide the services (for example, resizing, cropping, compressing, or applying filters);
+- use them to produce, manufacture, and deliver physical products that you order; and
+- use them internally to operate, maintain, secure, and improve the services, including improving our safety systems and AI models in line with our Privacy Policy.
+
+This license is only for the purposes described above. Except where you separately agree, this license does not give Furrywise ownership of Your Designs and does not let us sell new products with Your Designs to other customers.
+
+If we would like to use Your Designs in marketing materials (for example, “featured designs”, gallery images, social media, or ads), we will either:
+
+- ask for your additional permission in a separate prompt, toggle, or agreement, or
+- use designs in an anonymized or aggregated way that does not identify you personally, where allowed by law.
+
+You can usually withdraw any separate marketing permission going forward by changing your settings or contacting us, but this will not affect any use that has already happened.
+
+6. Moderation and removal of content
+
+We use a combination of automated tools and human review to help detect content that may violate these Rules or our other policies. This may include scanning uploads and generated images for logos, brands, and other high-risk content, as well as reviewing text prompts for disallowed references.
+
+We may, at our reasonable discretion and without prior notice:
+
+- block or remove Your Uploads, Your Prompts, or Your Designs;
+- refuse, cancel, or delay an order for products using a particular design;
+- limit your ability to generate new images or place orders; and
+- suspend or close accounts that repeatedly or seriously break these Rules or our Terms of Use.
+
+If we cancel an order solely because of suspected IP or content violations, we will generally refund any amounts you paid for that order, subject to our then-current refund and return policies and any applicable law.
+
+Nothing in this section requires us to monitor all activity or content on the services, and we do not promise to review every item.
+
+7. How to report IP concerns and takedowns
+
+If you are a rights holder or authorized representative and believe that any content on our services infringes your copyright, trademark, or other rights, you may notify us using the contact details provided in our Terms of Use or on our website.
+
+Your notice should include:
+
+- enough information to identify the content you are complaining about (for example, screenshots, URLs, order IDs, or usernames);
+- a description of the IP right you believe is being infringed (for example, a copyright registration or trademark registration number, if available);
+- your contact details; and
+- a statement that you have a good-faith belief that the use is not authorized and that the information in your notice is accurate.
+
+We will review your notice in good faith, take appropriate steps, and may remove or disable access to the reported content while we investigate. We may contact the user who uploaded or created the content where appropriate.
+
+We also reserve the right to keep track of users who are involved in repeated or serious infringements and to suspend or terminate their access to the services.
+
+For copyright claims in the United States, we may provide additional “DMCA Notice” information in our Terms of Use or on our website.
+
+8. AI-specific information
+
+Because our services use AI technology:
+
+- Different users might generate similar or overlapping images and designs, even when they use different prompts. We cannot guarantee that Your Designs will be unique only to you.
+- AI models can sometimes create unexpected or incorrect results, including content that resembles real-world brands or copyrighted works. We try to reduce this risk with technical and policy measures, but we cannot guarantee that every result will be error-free or free of third-party IP issues.
+- You are responsible for reviewing Your Designs and deciding how to use them. If you wish to use a design in a high-risk context (for example, as a logo, for broad commercial distribution, or in advertising), you should seek your own legal advice.
+
+9. Limits on Furrywise’s responsibility
+
+To the fullest extent allowed by law:
+
+- Furrywise is not responsible for what users upload, generate, or order through the services.
+- We do not promise that we will monitor or remove all infringing or harmful content.
+- We are not liable to you for any losses or claims that result from Your Uploads, Your Prompts, or Your Designs, including any disputes with third parties about IP or other rights, except where the law requires otherwise.
+
+Our total liability to you, and any disclaimers or limitations on liability, are set out in more detail in the main Terms of Use.
+
+10. Changes to these Rules
+
+We may update these User Content & IP Rules from time to time, for example when the law changes or when we add new features. If we make material changes, we will take reasonable steps to let you know, such as updating the “Last updated” date above, notifying you in the app, or asking you to accept the updated Rules.
+
+If you continue to use the services after the changes take effect, you are agreeing to the updated Rules. If you do not agree, you should stop using the services and, if applicable, close your account.

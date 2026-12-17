@@ -1,0 +1,197 @@
+name: Deploy Infra
+
+permissions:
+  contents: read
+  actions: write
+
+on:
+  push:
+    tags:
+      - release-dev-*
+      - release-test-*
+      - release-prod-*
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: Target environment (dev/test/prod)
+        required: true
+        type: choice
+        options:
+          - dev
+          - test
+          - prod
+
+env:
+  AZURE_SUBSCRIPTION_ID: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+  AZURE_CREDENTIALS: ${{ secrets.AZURE_CREDENTIALS }}
+
+jobs:
+  determine-env:
+    runs-on: ubuntu-latest
+    outputs:
+      env: ${{ steps.set-env.outputs.env }}
+      resourceGroup: ${{ steps.set-env.outputs.resourceGroup }}
+      paramFile: ${{ steps.set-env.outputs.paramFile }}
+    steps:
+      - name: Resolve environment
+        id: set-env
+        shell: bash
+        run: |
+          set -euo pipefail
+          ENV_INPUT="${{ github.event.inputs.environment }}"
+          REF="${GITHUB_REF}"
+
+          if [[ -n "$ENV_INPUT" ]]; then
+            ENVIRONMENT="$ENV_INPUT"
+          elif [[ "$REF" == refs/tags/release-dev-* ]]; then
+            ENVIRONMENT="dev"
+          elif [[ "$REF" == refs/tags/release-test-* ]]; then
+            ENVIRONMENT="test"
+          elif [[ "$REF" == refs/tags/release-prod-* ]]; then
+            ENVIRONMENT="prod"
+          else
+            echo "Unsupported ref $REF. Provide environment via workflow_dispatch."
+            exit 1
+          fi
+
+          case "$ENVIRONMENT" in
+            dev)
+              RG="rg-petapp-dev"
+              PARAMS="infra/env/dev.bicepparam"
+              KV_NAME="kv-petapp-dev"
+              ;;
+            test)
+              RG="rg-petapp-test"
+              PARAMS="infra/env/test.bicepparam"
+              KV_NAME="kv-petapp-test"
+              ;;
+            prod)
+              RG="rg-petapp-prod"
+              PARAMS="infra/env/prod.bicepparam"
+              KV_NAME="kv-petapp-prod"
+              ;;
+            *)
+              echo "Unknown environment: $ENVIRONMENT"
+              exit 1
+              ;;
+          esac
+
+          echo "env=${ENVIRONMENT}" >> "$GITHUB_OUTPUT"
+          echo "resourceGroup=${RG}" >> "$GITHUB_OUTPUT"
+          echo "paramFile=${PARAMS}" >> "$GITHUB_OUTPUT"
+
+  build-and-deploy:
+    name: Deploy infra
+    runs-on: ubuntu-latest
+    needs: determine-env
+    environment: ${{ needs.determine-env.outputs.env }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Azure login
+        uses: azure/login@v2
+        with:
+          creds: ${{ env.AZURE_CREDENTIALS }}
+
+      - name: Set subscription
+        run: az account set --subscription "${{ env.AZURE_SUBSCRIPTION_ID }}"
+
+      - name: Build parameters file
+        run: |
+          az bicep build-params --file "${{ needs.determine-env.outputs.paramFile }}" --outfile "./bicep-params.json"
+
+      - name: Deploy infrastructure (Bicep)
+        id: deploy_infra
+        run: |
+          set -euo pipefail
+          az deployment group create \
+            --name deploy-${{ github.run_id }}-${{ github.run_attempt }} \
+            --resource-group "${{ needs.determine-env.outputs.resourceGroup }}" \
+            --template-file infra/main.bicep \
+            --parameters @./bicep-params.json \
+            --output json > deployment-core.json
+          keyVaultName=$(jq -r '.properties.outputs.keyVaultName.value // empty' deployment-core.json)
+          if [[ -n "$keyVaultName" ]]; then
+            echo "keyVaultName=$keyVaultName" >> "$GITHUB_OUTPUT"
+          fi
+          cosmosAccount=$(jq -r '.properties.outputs.cosmosAccountName.value // empty' deployment-core.json)
+          if [[ -n "$cosmosAccount" ]]; then
+            echo "cosmosAccountName=$cosmosAccount" >> "$GITHUB_OUTPUT"
+            cosmosConn=$(az cosmosdb keys list \
+              --name "$cosmosAccount" \
+              --resource-group "${{ needs.determine-env.outputs.resourceGroup }}" \
+              --type connection-strings \
+              --query "connectionStrings[0].connectionString" -o tsv 2>/dev/null || true)
+            if [[ -n "$cosmosConn" && "$cosmosConn" != "null" ]]; then
+              echo "::add-mask::$cosmosConn"
+              echo "cosmosConn=$cosmosConn" >> "$GITHUB_OUTPUT"
+            else
+              echo "::warning::Failed to retrieve Cosmos connection string for account $cosmosAccount"
+            fi
+          fi
+
+      - name: Sync Key Vault secrets
+        if: ${{ steps.deploy_infra.outputs.keyVaultName != '' }}
+        env:
+          KEYVAULT_NAME: ${{ steps.deploy_infra.outputs.keyVaultName }}
+          STRIPE_SECRET_KEY: ${{ secrets.STRIPE_SECRET_KEY }}
+          STRIPE_PUBLISHABLE_KEY: ${{ secrets.STRIPE_PUBLISHABLE_KEY }}
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+          PRINTFUL_API_KEY: ${{ secrets.PRINTFUL_API_KEY }}
+          PRINTFUL_WEBHOOK_TOKEN: ${{ secrets.PRINTFUL_WEBHOOK_TOKEN }}
+          SHIPPO_API_KEY: ${{ secrets.SHIPPO_API_KEY }}
+          SHIPPO_WEBHOOK_TOKEN: ${{ secrets.SHIPPO_WEBHOOK_TOKEN }}
+          ADMIN_API_KEY: ${{ secrets.ADMIN_API_KEY }}
+          GUEST_JWK_PRIVATE: ${{ secrets.GUEST_JWK_PRIVATE }}
+          GUEST_JWK_PUBLIC: ${{ secrets.GUEST_JWK_PUBLIC }}
+          COSMOS_CONN_STRING: ${{ steps.deploy_infra.outputs.cosmosConn }}
+        run: |
+          set -euo pipefail
+          kv="$KEYVAULT_NAME"
+          declare -A secretsMap=(
+            ["STRIPE-SECRET-KEY"]="$STRIPE_SECRET_KEY"
+            ["STRIPE-PUBLISHABLE-KEY"]="$STRIPE_PUBLISHABLE_KEY"
+            ["OPENAI-API-KEY"]="$OPENAI_API_KEY"
+            ["PRINTFUL-API-KEY"]="$PRINTFUL_API_KEY"
+            ["PRINTFUL-WEBHOOK-TOKEN"]="$PRINTFUL_WEBHOOK_TOKEN"
+            ["SHIPPO-API-KEY"]="$SHIPPO_API_KEY"
+            ["SHIPPO-WEBHOOK-TOKEN"]="$SHIPPO_WEBHOOK_TOKEN"
+            ["ADMIN-API-KEY"]="$ADMIN_API_KEY"
+            ["GUEST-JWK-PRIVATE"]="$GUEST_JWK_PRIVATE"
+            ["GUEST-JWK-PUBLIC"]="$GUEST_JWK_PUBLIC"
+            ["COSMOS-CONN-STRING"]="$COSMOS_CONN_STRING"
+          )
+          for name in "${!secretsMap[@]}"; do
+            value="${secretsMap[$name]}"
+            if [[ -n "$value" && "$value" != "null" ]]; then
+              current=$(az keyvault secret show --vault-name "$kv" --name "$name" --query value -o tsv 2>/dev/null || true)
+              if [[ "$current" == "$value" ]]; then
+                echo "Secret $name unchanged; skipping update."
+              else
+                az keyvault secret set --vault-name "$kv" --name "$name" --value "$value" >/dev/null
+                echo "Secret $name updated."
+              fi
+            else
+              echo "::warning::Secret $name not provided; skipping."
+            fi
+          done
+
+  trigger-functions:
+    name: Trigger functions deploy
+    runs-on: ubuntu-latest
+    needs: [determine-env, build-and-deploy]
+    steps:
+      - name: Dispatch functions workflow
+        uses: actions/github-script@v7
+        with:
+          script: |
+            await github.rest.actions.createWorkflowDispatch({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              workflow_id: 'deploy-functions.yml',
+              ref: context.ref,
+              inputs: {
+                environment: '${{ needs.determine-env.outputs.env }}',
+              },
+            });

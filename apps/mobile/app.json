@@ -1,0 +1,54 @@
+{
+  "expo": {
+    "owner": "your-expo-account",
+    "name": "Furrywise",
+    "slug": "ai-pet-app",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.jpg",
+    "userInterfaceStyle": "light",
+    "newArchEnabled": true,
+    "scheme": "com.example.cartoonizer",
+    "splash": {
+      "image": "./assets/splash-icon.jpg",
+      "resizeMode": "contain",
+      "backgroundColor": "#ffffff"
+    },
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.example.cartoonizer",
+      "buildNumber": "3",
+      "infoPlist": {
+        "ITSAppUsesNonExemptEncryption": false
+      }
+    },
+    "android": {
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/android-icon.png",
+        "backgroundColor": "#ffffff"
+      },
+      "edgeToEdgeEnabled": true,
+      "package": "com.example.cartoonizer"
+    },
+    "web": {
+      "favicon": "./assets/favicon.jpg"
+    },
+    "plugins": [
+      "expo-secure-store",
+      "expo-router",
+      "expo-web-browser"
+    ],
+    "extra": {
+      "apiBase": "https://func-petapp-dev.example.invalid/api",
+      "B2C_TENANT": "contoso.onmicrosoft.com",
+      "B2C_TENANT_ID": "00000000-0000-0000-0000-000000000000",
+      "B2C_DOMAIN": "contoso.ciamlogin.com",
+      "B2C_POLICY": "B2C_1_susi",
+      "B2C_CLIENT_ID": "11111111-1111-1111-1111-111111111111",
+      "router": {},
+      "eas": {
+        "projectId": "44444444-4444-4444-4444-444444444444"
+      }
+    }
+  }
+}

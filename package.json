@@ -1,0 +1,21 @@
+{
+  "name": "fpp-cartoonizer",
+  "private": true,
+  "version": "0.0.0",
+  "packageManager": "npm@11.6.0",
+  "workspaces": [
+    "apps/*",
+    "services/*"
+  ],
+  "scripts": {
+    "build": "echo \"(monorepo root has no build)\"",
+    "dev": "echo \"(monorepo root has no dev)\"",
+    "dev:api": "npm --dir services/functions run start",
+    "dev:mobile": "npm --dir apps/mobile exec expo start"
+  },
+  "devDependencies": {
+    "openapi-typescript": "^7.9.1",
+    "rimraf": "^5.0.10",
+    "typescript": "^5.9.2"
+  }
+}

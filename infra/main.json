@@ -1,0 +1,2937 @@
+{
+  "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
+  "contentVersion": "1.0.0.0",
+  "metadata": {
+    "_generator": {
+      "name": "bicep",
+      "version": "0.37.4.10188",
+      "templateHash": "15148216187905492194"
+    }
+  },
+  "parameters": {
+    "projectName": {
+      "type": "string",
+      "defaultValue": "petapp",
+      "metadata": {
+        "description": "Project short name used in resource names (letters/digits only)."
+      }
+    },
+    "environment": {
+      "type": "string",
+      "defaultValue": "dev",
+      "metadata": {
+        "description": "Environment tag (dev, test, prod)."
+      }
+    },
+    "location": {
+      "type": "string",
+      "defaultValue": "[resourceGroup().location]",
+      "metadata": {
+        "description": "Azure region."
+      }
+    },
+    "createFunctionApp": {
+      "type": "bool",
+      "defaultValue": false,
+      "metadata": {
+        "description": "Create a Linux Function App (Consumption)."
+      }
+    },
+    "functionPlanSkuName": {
+      "type": "string",
+      "defaultValue": "Y1",
+      "metadata": {
+        "description": "Function App plan SKU name (Y1 for Consumption by default)."
+      }
+    },
+    "functionPlanSkuTier": {
+      "type": "string",
+      "defaultValue": "Dynamic",
+      "metadata": {
+        "description": "Function App plan SKU tier (Dynamic by default)."
+      }
+    },
+    "functionPlanSkuCapacity": {
+      "type": "int",
+      "defaultValue": 1,
+      "metadata": {
+        "description": "Function App plan capacity (instances) for dedicated tiers."
+      }
+    },
+    "functionAlwaysOn": {
+      "type": "bool",
+      "defaultValue": false,
+      "metadata": {
+        "description": "Enable Always On for Function App (ignored on Consumption)."
+      }
+    },
+    "functionCorsAllowedOrigins": {
+      "type": "array",
+      "defaultValue": [],
+      "metadata": {
+        "description": "Additional CORS allowed origins for the Function App."
+      }
+    },
+    "createMockupFunctionApp": {
+      "type": "bool",
+      "defaultValue": false,
+      "metadata": {
+        "description": "Create a dedicated Function App for mockup rendering."
+      }
+    },
+    "mockupFunctionPlanSkuName": {
+      "type": "string",
+      "defaultValue": "Y1",
+      "metadata": {
+        "description": "Mockup Function App plan SKU name (Y1 for Consumption by default)."
+      }
+    },
+    "mockupFunctionPlanSkuTier": {
+      "type": "string",
+      "defaultValue": "Dynamic",
+      "metadata": {
+        "description": "Mockup Function App plan SKU tier (Dynamic by default)."
+      }
+    },
+    "mockupFunctionPlanSkuCapacity": {
+      "type": "int",
+      "defaultValue": 1,
+      "metadata": {
+        "description": "Mockup Function App plan capacity (instances) for dedicated tiers."
+      }
+    },
+    "mockupFunctionAlwaysOn": {
+      "type": "bool",
+      "defaultValue": false,
+      "metadata": {
+        "description": "Enable Always On for Mockup Function App (ignored on Consumption)."
+      }
+    },
+    "createStaticWebApp": {
+      "type": "bool",
+      "defaultValue": true,
+      "metadata": {
+        "description": "Create an Azure Static Web App for the web frontend."
+      }
+    },
+    "staticWebAppLocation": {
+      "type": "string",
+      "defaultValue": "westus2",
+      "metadata": {
+        "description": "Region for the Static Web App (must be supported by staticSites)."
+      }
+    },
+    "staticWebAppSku": {
+      "type": "string",
+      "defaultValue": "Free",
+      "allowedValues": [
+        "Free",
+        "Standard"
+      ],
+      "metadata": {
+        "description": "Static Web App SKU."
+      }
+    },
+    "enableCosmosFreeTier": {
+      "type": "bool",
+      "defaultValue": true,
+      "metadata": {
+        "description": "Enable Cosmos DB Free Tier (one per subscription)."
+      }
+    },
+    "storageSku": {
+      "type": "string",
+      "defaultValue": "Standard_LRS",
+      "allowedValues": [
+        "Standard_LRS",
+        "Standard_GRS",
+        "Standard_RAGRS"
+      ],
+      "metadata": {
+        "description": "Storage SKU"
+      }
+    },
+    "enableKeyVault": {
+      "type": "bool",
+      "defaultValue": true,
+      "metadata": {
+        "description": "Create a Key Vault and assign RBAC."
+      }
+    },
+    "enablePurgeProtection": {
+      "type": "bool",
+      "defaultValue": false,
+      "metadata": {
+        "description": "Enable Key Vault purge protection."
+      }
+    },
+    "kvAdminObjectId": {
+      "type": "securestring",
+      "defaultValue": "",
+      "metadata": {
+        "description": "AAD Object ID to grant Key Vault Secrets Officer (manage secrets). Leave empty to skip."
+      }
+    },
+    "functionAppPrincipalId": {
+      "type": "string",
+      "defaultValue": "",
+      "metadata": {
+        "description": "Function App managed identity principalId for KV RBAC (used if createFunctionApp=false)."
+      }
+    },
+    "cosmosDbName": {
+      "type": "string",
+      "defaultValue": "petapp",
+      "metadata": {
+        "description": "Cosmos DB database name."
+      }
+    },
+    "cosmosAllowedIpRanges": {
+      "type": "array",
+      "defaultValue": [],
+      "metadata": {
+        "description": "Optional list of IP CIDRs allowed to access Cosmos (firewall). Empty array leaves Cosmos open."
+      }
+    },
+    "allowCosmosAzureDatacenters": {
+      "type": "bool",
+      "defaultValue": true,
+      "metadata": {
+        "description": "Allow Cosmos access from public Azure datacenters."
+      }
+    },
+    "keyVaultAllowedIpRanges": {
+      "type": "array",
+      "defaultValue": "[parameters('cosmosAllowedIpRanges')]",
+      "metadata": {
+        "description": "Optional list of IP CIDRs allowed to access Key Vault (firewall). Empty array leaves Key Vault open)."
+      }
+    },
+    "allowKeyVaultAzureDatacenters": {
+      "type": "bool",
+      "defaultValue": true,
+      "metadata": {
+        "description": "Allow Key Vault access from public Azure datacenters / Azure services bypass."
+      }
+    },
+    "exposeSensitiveOutputs": {
+      "type": "bool",
+      "defaultValue": true,
+      "metadata": {
+        "description": "Expose sensitive outputs (connection strings, keys). Turn OFF in non-dev."
+      }
+    },
+    "useKvRefs": {
+      "type": "bool",
+      "defaultValue": false,
+      "metadata": {
+        "description": "Use Key Vault references in Function App settings for secrets defined in kvSecretMap."
+      }
+    },
+    "enablePrivateLink": {
+      "type": "bool",
+      "defaultValue": false,
+      "metadata": {
+        "description": "Enable Private Endpoints and Private DNS for Storage, Cosmos, and Key Vault."
+      }
+    },
+    "enableStoragePrivateLink": {
+      "type": "bool",
+      "defaultValue": false,
+      "metadata": {
+        "description": "Create Private Endpoint for the Storage account (requires enablePrivateLink=true)."
+      }
+    },
+    "enableCosmosPrivateLink": {
+      "type": "bool",
+      "defaultValue": false,
+      "metadata": {
+        "description": "Create Private Endpoint for the Cosmos DB account (requires enablePrivateLink=true)."
+      }
+    },
+    "enableKeyVaultPrivateLink": {
+      "type": "bool",
+      "defaultValue": false,
+      "metadata": {
+        "description": "Create Private Endpoint for Key Vault (requires enablePrivateLink & enableKeyVault)."
+      }
+    },
+    "createNewVnet": {
+      "type": "bool",
+      "defaultValue": true,
+      "metadata": {
+        "description": "Create a new VNet for Private Endpoints (ignored if enablePrivateLink=false)."
+      }
+    },
+    "vnetName": {
+      "type": "string",
+      "defaultValue": "vnet-pe",
+      "metadata": {
+        "description": "Name for the new VNet (if createNewVnet=true)."
+      }
+    },
+    "vnetAddressPrefix": {
+      "type": "string",
+      "defaultValue": "10.20.0.0/16",
+      "metadata": {
+        "description": "Address space for new VNet."
+      }
+    },
+    "workloadSubnetPrefix": {
+      "type": "string",
+      "defaultValue": "10.20.0.0/24",
+      "metadata": {
+        "description": "Subnet prefix for workload subnet."
+      }
+    },
+    "peSubnetPrefix": {
+      "type": "string",
+      "defaultValue": "10.20.1.0/24",
+      "metadata": {
+        "description": "Subnet prefix for Private Endpoints subnet."
+      }
+    },
+    "existingVnetId": {
+      "type": "string",
+      "defaultValue": "",
+      "metadata": {
+        "description": "Existing VNet resource ID when createNewVnet=false."
+      }
+    },
+    "peSubnetResourceId": {
+      "type": "string",
+      "defaultValue": "",
+      "metadata": {
+        "description": "Existing subnet resource ID for private endpoints when createNewVnet=false."
+      }
+    },
+    "uploadsContainerName": {
+      "type": "string",
+      "defaultValue": "pet-images",
+      "metadata": {
+        "description": "Uploads blob container name (original photos)."
+      }
+    },
+    "assetsContainerName": {
+      "type": "string",
+      "defaultValue": "pet-assets",
+      "metadata": {
+        "description": "Cartoon assets blob container."
+      }
+    },
+    "returnsContainerName": {
+      "type": "string",
+      "defaultValue": "pet-returns",
+      "metadata": {
+        "description": "Returns upload blob container."
+      }
+    },
+    "mockupsContainerName": {
+      "type": "string",
+      "defaultValue": "mockups",
+      "metadata": {
+        "description": "Rendered mockups blob container."
+      }
+    },
+    "mockupAssetsContainerName": {
+      "type": "string",
+      "defaultValue": "mockup-assets",
+      "metadata": {
+        "description": "Static mockup asset container (masks/base images)."
+      }
+    },
+    "commentsImagesContainerName": {
+      "type": "string",
+      "defaultValue": "comment-images",
+      "metadata": {
+        "description": "Comment image blob container."
+      }
+    },
+    "articlesImagesContainerName": {
+      "type": "string",
+      "defaultValue": "article-images",
+      "metadata": {
+        "description": "Article image blob container."
+      }
+    },
+    "blobCorsAllowedOrigins": {
+      "type": "array",
+      "defaultValue": [],
+      "metadata": {
+        "description": "Blob CORS allowed origins (dev web)."
+      }
+    },
+    "extraBlobContainers": {
+      "type": "array",
+      "defaultValue": [],
+      "metadata": {
+        "description": "Extra blob containers to create."
+      }
+    },
+    "cartoonizeQueueName": {
+      "type": "string",
+      "defaultValue": "cartoonize",
+      "metadata": {
+        "description": "Queue for cartoonize worker."
+      }
+    },
+    "mockupQueueName": {
+      "type": "string",
+      "defaultValue": "printful-mockups",
+      "metadata": {
+        "description": "Queue name for Printful mockup jobs."
+      }
+    },
+    "localMockupQueueName": {
+      "type": "string",
+      "defaultValue": "local-mockups",
+      "metadata": {
+        "description": "Queue for local mockup renderer."
+      }
+    },
+    "storeMockupInitQueueName": {
+      "type": "string",
+      "defaultValue": "store-mockup-init",
+      "metadata": {
+        "description": "Queue for store mockup initialization."
+      }
+    },
+    "mockupNotifyQueueName": {
+      "type": "string",
+      "defaultValue": "mockup-ready-notifications",
+      "metadata": {
+        "description": "Queue for notifying when mockups are ready."
+      }
+    },
+    "extraStorageQueues": {
+      "type": "array",
+      "defaultValue": [],
+      "metadata": {
+        "description": "Additional storage queues to create."
+      }
+    },
+    "printfulStoreId": {
+      "type": "string",
+      "defaultValue": "00000001",
+      "metadata": {
+        "description": "Printful store ID used by Function App."
+      }
+    },
+    "printfulAutoConfirm": {
+      "type": "string",
+      "defaultValue": "false",
+      "metadata": {
+        "description": "Set to true to auto-confirm Printful orders when created."
+      }
+    },
+    "staticWebAppCustomDomains": {
+      "type": "array",
+      "defaultValue": [],
+      "metadata": {
+        "description": "Custom domains to bind to the Static Web App (requires DNS validation)."
+      }
+    },
+    "functionAppSettings": {
+      "type": "object",
+      "defaultValue": {},
+      "metadata": {
+        "description": "Optional Function App settings (non-secret) to merge in."
+      }
+    },
+    "functionAppCustomDomains": {
+      "type": "array",
+      "defaultValue": [],
+      "metadata": {
+        "description": "Custom domains to bind to the Function App (CNAME)."
+      }
+    },
+    "functionAppManagedCertDomains": {
+      "type": "array",
+      "defaultValue": "[parameters('functionAppCustomDomains')]",
+      "metadata": {
+        "description": "Custom domains to issue managed certificates for (must match functionAppCustomDomains order)."
+      }
+    },
+    "kvSettingsMap": {
+      "type": "object",
+      "defaultValue": {
+        "STRIPE_SECRET_KEY": "STRIPE-SECRET-KEY",
+        "STRIPE_PUBLISHABLE_KEY": "STRIPE-PUBLISHABLE-KEY",
+        "STRIPE_WEBHOOK_SECRET": "STRIPE-WEBHOOK-SECRET",
+        "OPENAI_API_KEY": "OPENAI-API-KEY",
+        "PRINTFUL_API_KEY": "PRINTFUL-API-KEY",
+        "PRINTFUL_WEBHOOK_TOKEN": "PRINTFUL-WEBHOOK-TOKEN",
+        "SHIPPO_API_KEY": "SHIPPO-API-KEY",
+        "SHIPPO_WEBHOOK_TOKEN": "SHIPPO-WEBHOOK-TOKEN",
+        "ADMIN_API_KEY": "ADMIN-API-KEY",
+        "GUEST_JWK_PRIVATE": "GUEST-JWK-PRIVATE",
+        "GUEST_JWK_PUBLIC": "GUEST-JWK-PUBLIC"
+      },
+      "metadata": {
+        "description": "Map of Function App app setting names to Key Vault secret names when useKvRefs=true."
+      }
+    }
+  },
+  "variables": {
+    "copy": [
+      {
+        "name": "staticWebCustomOrigins",
+        "count": "[length(parameters('staticWebAppCustomDomains'))]",
+        "input": "[format('https://{0}', parameters('staticWebAppCustomDomains')[copyIndex('staticWebCustomOrigins')])]"
+      }
+    ],
+    "suffix": "[uniqueString(resourceGroup().id)]",
+    "stgName": "[substring(toLower(replace(format('st{0}{1}{2}', parameters('projectName'), parameters('environment'), variables('suffix')), '-', '')), 0, 24)]",
+    "cosmosName": "[toLower(replace(format('cos{0}{1}{2}', parameters('projectName'), parameters('environment'), variables('suffix')), '-', ''))]",
+    "appiName": "[format('appi-{0}-{1}', parameters('projectName'), parameters('environment'))]",
+    "planName": "[format('asp-{0}-{1}', parameters('projectName'), parameters('environment'))]",
+    "funcName": "[format('func-{0}-{1}', parameters('projectName'), parameters('environment'))]",
+    "mockupPlanName": "[format('asp-{0}-mockups-{1}', parameters('projectName'), parameters('environment'))]",
+    "mockupFuncName": "[format('func-{0}-mockups-{1}', parameters('projectName'), parameters('environment'))]",
+    "staticWebAppName": "[format('swa-{0}-{1}', parameters('projectName'), parameters('environment'))]",
+    "baseBlobContainers": [
+      "[parameters('uploadsContainerName')]",
+      "[parameters('assetsContainerName')]",
+      "[parameters('returnsContainerName')]",
+      "[parameters('mockupsContainerName')]",
+      "[parameters('mockupAssetsContainerName')]",
+      "[parameters('commentsImagesContainerName')]",
+      "[parameters('articlesImagesContainerName')]"
+    ],
+    "blobContainers": "[union(variables('baseBlobContainers'), parameters('extraBlobContainers'))]",
+    "cartoonizePoisonQueueName": "[format('{0}-poison', parameters('cartoonizeQueueName'))]",
+    "baseStorageQueues": [
+      "[parameters('cartoonizeQueueName')]",
+      "[variables('cartoonizePoisonQueueName')]",
+      "[parameters('mockupQueueName')]",
+      "[parameters('localMockupQueueName')]",
+      "[parameters('storeMockupInitQueueName')]",
+      "[parameters('mockupNotifyQueueName')]"
+    ],
+    "storageQueues": "[union(variables('baseStorageQueues'), parameters('extraStorageQueues'))]"
+  },
+  "resources": [
+    {
+      "type": "Microsoft.Resources/deployments",
+      "apiVersion": "2022-09-01",
+      "name": "mod-storage",
+      "properties": {
+        "expressionEvaluationOptions": {
+          "scope": "inner"
+        },
+        "mode": "Incremental",
+        "parameters": {
+          "accountName": {
+            "value": "[variables('stgName')]"
+          },
+          "location": {
+            "value": "[parameters('location')]"
+          },
+          "skuName": {
+            "value": "[parameters('storageSku')]"
+          },
+          "containers": {
+            "value": "[variables('blobContainers')]"
+          },
+          "queues": {
+            "value": "[variables('storageQueues')]"
+          },
+          "enableBlobCors": {
+            "value": "[greater(length(union(parameters('blobCorsAllowedOrigins'), if(empty(if(parameters('createStaticWebApp'), format('https://{0}', reference(resourceId('Microsoft.Resources/deployments', 'mod-staticwebapp'), '2022-09-01').outputs.defaultHostname.value), '')), createArray(), createArray(if(parameters('createStaticWebApp'), format('https://{0}', reference(resourceId('Microsoft.Resources/deployments', 'mod-staticwebapp'), '2022-09-01').outputs.defaultHostname.value), ''))), variables('staticWebCustomOrigins'))), 0)]"
+          },
+          "blobCorsAllowedOrigins": {
+            "value": "[union(parameters('blobCorsAllowedOrigins'), if(empty(if(parameters('createStaticWebApp'), format('https://{0}', reference(resourceId('Microsoft.Resources/deployments', 'mod-staticwebapp'), '2022-09-01').outputs.defaultHostname.value), '')), createArray(), createArray(if(parameters('createStaticWebApp'), format('https://{0}', reference(resourceId('Microsoft.Resources/deployments', 'mod-staticwebapp'), '2022-09-01').outputs.defaultHostname.value), ''))), variables('staticWebCustomOrigins'))]"
+          }
+        },
+        "template": {
+          "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
+          "contentVersion": "1.0.0.0",
+          "metadata": {
+            "_generator": {
+              "name": "bicep",
+              "version": "0.37.4.10188",
+              "templateHash": "7275978878490215929"
+            }
+          },
+          "parameters": {
+            "accountName": {
+              "type": "string"
+            },
+            "location": {
+              "type": "string"
+            },
+            "skuName": {
+              "type": "string",
+              "defaultValue": "Standard_LRS",
+              "allowedValues": [
+                "Standard_LRS",
+                "Standard_GRS",
+                "Standard_RAGRS",
+                "Standard_ZRS",
+                "Premium_LRS"
+              ]
+            },
+            "containers": {
+              "type": "array",
+              "defaultValue": [
+                "pet-images",
+                "pet-assets",
+                "comment-images",
+                "article-images"
+              ]
+            },
+            "queues": {
+              "type": "array",
+              "defaultValue": [
+                "cartoonize"
+              ]
+            },
+            "enableBlobCors": {
+              "type": "bool",
+              "defaultValue": false,
+              "metadata": {
+                "description": "Enable blob CORS (typically only in dev)."
+              }
+            },
+            "blobCorsAllowedOrigins": {
+              "type": "array",
+              "defaultValue": [],
+              "metadata": {
+                "description": "Allowed CORS origins for Blob service (use dev URLs)."
+              }
+            }
+          },
+          "resources": [
+            {
+              "type": "Microsoft.Storage/storageAccounts",
+              "apiVersion": "2023-01-01",
+              "name": "[parameters('accountName')]",
+              "location": "[parameters('location')]",
+              "sku": {
+                "name": "[parameters('skuName')]"
+              },
+              "kind": "StorageV2",
+              "properties": {
+                "minimumTlsVersion": "TLS1_2",
+                "allowBlobPublicAccess": false,
+                "supportsHttpsTrafficOnly": true
+              },
+              "tags": {
+                "module": "storage"
+              }
+            },
+            {
+              "type": "Microsoft.Storage/storageAccounts/blobServices",
+              "apiVersion": "2023-01-01",
+              "name": "[format('{0}/{1}', parameters('accountName'), 'default')]",
+              "properties": "[if(and(parameters('enableBlobCors'), greater(length(parameters('blobCorsAllowedOrigins')), 0)), createObject('cors', createObject('corsRules', createArray(createObject('allowedOrigins', parameters('blobCorsAllowedOrigins'), 'allowedMethods', createArray('GET', 'HEAD', 'OPTIONS', 'PUT'), 'allowedHeaders', createArray('*'), 'exposedHeaders', createArray('*'), 'maxAgeInSeconds', 3600)))), createObject())]",
+              "dependsOn": [
+                "[resourceId('Microsoft.Storage/storageAccounts', parameters('accountName'))]"
+              ]
+            },
+            {
+              "copy": {
+                "name": "blobContainers",
+                "count": "[length(parameters('containers'))]",
+                "mode": "serial",
+                "batchSize": 5
+              },
+              "type": "Microsoft.Storage/storageAccounts/blobServices/containers",
+              "apiVersion": "2023-01-01",
+              "name": "[format('{0}/{1}/{2}', parameters('accountName'), 'default', parameters('containers')[copyIndex()])]",
+              "properties": {
+                "publicAccess": "None"
+              },
+              "dependsOn": [
+                "[resourceId('Microsoft.Storage/storageAccounts/blobServices', parameters('accountName'), 'default')]"
+              ]
+            },
+            {
+              "type": "Microsoft.Storage/storageAccounts/queueServices",
+              "apiVersion": "2023-01-01",
+              "name": "[format('{0}/{1}', parameters('accountName'), 'default')]",
+              "properties": {},
+              "dependsOn": [
+                "[resourceId('Microsoft.Storage/storageAccounts', parameters('accountName'))]"
+              ]
+            },
+            {
+              "copy": {
+                "name": "storageQueues",
+                "count": "[length(parameters('queues'))]",
+                "mode": "serial",
+                "batchSize": 5
+              },
+              "type": "Microsoft.Storage/storageAccounts/queueServices/queues",
+              "apiVersion": "2023-01-01",
+              "name": "[format('{0}/{1}/{2}', parameters('accountName'), 'default', parameters('queues')[copyIndex()])]",
+              "dependsOn": [
+                "[resourceId('Microsoft.Storage/storageAccounts/queueServices', parameters('accountName'), 'default')]"
+              ]
+            }
+          ],
+          "outputs": {
+            "storageAccountName": {
+              "type": "string",
+              "value": "[parameters('accountName')]"
+            },
+            "storageAccountId": {
+              "type": "string",
+              "value": "[resourceId('Microsoft.Storage/storageAccounts', parameters('accountName'))]"
+            },
+            "blobEndpoint": {
+              "type": "string",
+              "value": "[reference(resourceId('Microsoft.Storage/storageAccounts', parameters('accountName')), '2023-01-01').primaryEndpoints.blob]"
+            },
+            "connectionString": {
+              "type": "string",
+              "value": "[format('DefaultEndpointsProtocol=https;AccountName={0};AccountKey={1};EndpointSuffix={2}', parameters('accountName'), listKeys(resourceId('Microsoft.Storage/storageAccounts', parameters('accountName')), '2023-01-01').keys[0].value, environment().suffixes.storage)]"
+            },
+            "accountPrimaryKey": {
+              "type": "string",
+              "value": "[listKeys(resourceId('Microsoft.Storage/storageAccounts', parameters('accountName')), '2023-01-01').keys[0].value]"
+            },
+            "containerNames": {
+              "type": "array",
+              "value": "[parameters('containers')]"
+            },
+            "queueNames": {
+              "type": "array",
+              "value": "[parameters('queues')]"
+            }
+          }
+        }
+      },
+      "dependsOn": [
+        "[resourceId('Microsoft.Resources/deployments', 'mod-staticwebapp')]"
+      ]
+    },
+    {
+      "type": "Microsoft.Resources/deployments",
+      "apiVersion": "2022-09-01",
+      "name": "mod-cosmos",
+      "properties": {
+        "expressionEvaluationOptions": {
+          "scope": "inner"
+        },
+        "mode": "Incremental",
+        "parameters": {
+          "name": {
+            "value": "[variables('cosmosName')]"
+          },
+          "location": {
+            "value": "[parameters('location')]"
+          },
+          "dbName": {
+            "value": "[parameters('cosmosDbName')]"
+          },
+          "enableFreeTier": {
+            "value": "[parameters('enableCosmosFreeTier')]"
+          },
+          "allowedIpRanges": {
+            "value": "[parameters('cosmosAllowedIpRanges')]"
+          },
+          "allowAzureDatacenters": {
+            "value": "[parameters('allowCosmosAzureDatacenters')]"
+          }
+        },
+        "template": {
+          "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
+          "contentVersion": "1.0.0.0",
+          "metadata": {
+            "_generator": {
+              "name": "bicep",
+              "version": "0.37.4.10188",
+              "templateHash": "11891699404221282112"
+            }
+          },
+          "parameters": {
+            "name": {
+              "type": "string"
+            },
+            "location": {
+              "type": "string"
+            },
+            "dbName": {
+              "type": "string",
+              "defaultValue": "petapp"
+            },
+            "enableFreeTier": {
+              "type": "bool",
+              "defaultValue": true
+            },
+            "allowedIpRanges": {
+              "type": "array",
+              "defaultValue": [],
+              "metadata": {
+                "description": "Optional list of CIDR/IP ranges allowed via Cosmos firewall."
+              }
+            },
+            "allowAzureDatacenters": {
+              "type": "bool",
+              "defaultValue": false,
+              "metadata": {
+                "description": "Allow access from public Azure datacenters."
+              }
+            },
+            "additionalContainers": {
+              "type": "array",
+              "defaultValue": [],
+              "metadata": {
+                "description": "Extra containers to deploy in addition to the defaults."
+              }
+            }
+          },
+          "variables": {
+            "copy": [
+              {
+                "name": "ipRulesBase",
+                "count": "[length(parameters('allowedIpRanges'))]",
+                "input": {
+                  "ipAddressOrRange": "[string(parameters('allowedIpRanges')[copyIndex('ipRulesBase')])]"
+                }
+              }
+            ],
+            "ipRules": "[if(parameters('allowAzureDatacenters'), concat(variables('ipRulesBase'), createArray(createObject('ipAddressOrRange', '0.0.0.0'))), variables('ipRulesBase'))]",
+            "baseContainers": [
+              {
+                "id": "carts",
+                "partitionKey": "/accountId"
+              },
+              {
+                "id": "jobs",
+                "partitionKey": "/accountId"
+              },
+              {
+                "id": "petAssets",
+                "partitionKey": "/accountId"
+              },
+              {
+                "id": "pets",
+                "partitionKey": "/accountId"
+              },
+              {
+                "id": "accounts",
+                "partitionKey": "/userId"
+              },
+              {
+                "id": "accountLegal",
+                "partitionKey": "/accountId"
+              },
+              {
+                "id": "legalDocuments",
+                "partitionKey": "/id"
+              },
+              {
+                "id": "sessions",
+                "partitionKey": "/accountId"
+              },
+              {
+                "id": "orders",
+                "partitionKey": "/accountId"
+              },
+              {
+                "id": "catalog",
+                "partitionKey": "/id"
+              },
+              {
+                "id": "comments",
+                "partitionKey": "/productId"
+              },
+              {
+                "id": "articles",
+                "partitionKey": "/id"
+              },
+              {
+                "id": "moderationLogs",
+                "partitionKey": "/accountId"
+              },
+              {
+                "id": "mockupBatches",
+                "partitionKey": "/accountId"
+              },
+              {
+                "id": "settings",
+                "partitionKey": "/id"
+              },
+              {
+                "id": "emailList",
+                "partitionKey": "/id"
+              },
+              {
+                "id": "shareLinks",
+                "partitionKey": "/id"
+              }
+            ],
+            "containerConfigs": "[union(variables('baseContainers'), parameters('additionalContainers'))]"
+          },
+          "resources": [
+            {
+              "type": "Microsoft.DocumentDB/databaseAccounts",
+              "apiVersion": "2023-04-15",
+              "name": "[parameters('name')]",
+              "location": "[parameters('location')]",
+              "kind": "GlobalDocumentDB",
+              "properties": {
+                "databaseAccountOfferType": "Standard",
+                "enableFreeTier": "[parameters('enableFreeTier')]",
+                "locations": [
+                  {
+                    "locationName": "[parameters('location')]",
+                    "failoverPriority": 0
+                  }
+                ],
+                "consistencyPolicy": {
+                  "defaultConsistencyLevel": "Session"
+                },
+                "capabilities": [
+                  {
+                    "name": "EnableServerless"
+                  }
+                ],
+                "publicNetworkAccess": "Enabled",
+                "isVirtualNetworkFilterEnabled": "[not(empty(variables('ipRules')))]",
+                "ipRules": "[variables('ipRules')]"
+              }
+            },
+            {
+              "type": "Microsoft.DocumentDB/databaseAccounts/sqlDatabases",
+              "apiVersion": "2023-04-15",
+              "name": "[format('{0}/{1}', parameters('name'), parameters('dbName'))]",
+              "properties": {
+                "resource": {
+                  "id": "[parameters('dbName')]"
+                },
+                "options": {}
+              },
+              "dependsOn": [
+                "[resourceId('Microsoft.DocumentDB/databaseAccounts', parameters('name'))]"
+              ]
+            },
+            {
+              "copy": {
+                "name": "containers",
+                "count": "[length(variables('containerConfigs'))]"
+              },
+              "type": "Microsoft.DocumentDB/databaseAccounts/sqlDatabases/containers",
+              "apiVersion": "2023-04-15",
+              "name": "[format('{0}/{1}/{2}', parameters('name'), parameters('dbName'), variables('containerConfigs')[copyIndex()].id)]",
+              "properties": {
+                "resource": "[union(createObject('id', variables('containerConfigs')[copyIndex()].id, 'partitionKey', createObject('paths', createArray(variables('containerConfigs')[copyIndex()].partitionKey), 'kind', 'Hash', 'version', 2), 'indexingPolicy', createObject('indexingMode', 'consistent', 'automatic', true())), if(contains(variables('containerConfigs')[copyIndex()], 'defaultTtl'), createObject('defaultTtl', variables('containerConfigs')[copyIndex()].defaultTtl), createObject()))]",
+                "options": "[if(and(contains(variables('containerConfigs')[copyIndex()], 'options'), not(empty(variables('containerConfigs')[copyIndex()].options))), variables('containerConfigs')[copyIndex()].options, createObject())]"
+              },
+              "dependsOn": [
+                "[resourceId('Microsoft.DocumentDB/databaseAccounts/sqlDatabases', parameters('name'), parameters('dbName'))]"
+              ]
+            }
+          ],
+          "outputs": {
+            "accountName": {
+              "type": "string",
+              "value": "[parameters('name')]"
+            },
+            "accountId": {
+              "type": "string",
+              "value": "[resourceId('Microsoft.DocumentDB/databaseAccounts', parameters('name'))]"
+            },
+            "endpoint": {
+              "type": "string",
+              "value": "[reference(resourceId('Microsoft.DocumentDB/databaseAccounts', parameters('name')), '2023-04-15').documentEndpoint]"
+            },
+            "primaryKey": {
+              "type": "string",
+              "value": "[listKeys(resourceId('Microsoft.DocumentDB/databaseAccounts', parameters('name')), '2023-04-15').primaryMasterKey]"
+            },
+            "connectionString": {
+              "type": "string",
+              "value": "[format('AccountEndpoint={0};AccountKey={1};', reference(resourceId('Microsoft.DocumentDB/databaseAccounts', parameters('name')), '2023-04-15').documentEndpoint, listKeys(resourceId('Microsoft.DocumentDB/databaseAccounts', parameters('name')), '2023-04-15').primaryMasterKey)]"
+            },
+            "databaseName": {
+              "type": "string",
+              "value": "[parameters('dbName')]"
+            },
+            "containerNames": {
+              "type": "array",
+              "copy": {
+                "count": "[length(variables('containerConfigs'))]",
+                "input": "[variables('containerConfigs')[copyIndex()].id]"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "type": "Microsoft.Resources/deployments",
+      "apiVersion": "2022-09-01",
+      "name": "mod-appi",
+      "properties": {
+        "expressionEvaluationOptions": {
+          "scope": "inner"
+        },
+        "mode": "Incremental",
+        "parameters": {
+          "name": {
+            "value": "[variables('appiName')]"
+          },
+          "location": {
+            "value": "[parameters('location')]"
+          }
+        },
+        "template": {
+          "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
+          "contentVersion": "1.0.0.0",
+          "metadata": {
+            "_generator": {
+              "name": "bicep",
+              "version": "0.37.4.10188",
+              "templateHash": "12238730962726339206"
+            }
+          },
+          "parameters": {
+            "name": {
+              "type": "string"
+            },
+            "location": {
+              "type": "string"
+            }
+          },
+          "resources": [
+            {
+              "type": "Microsoft.Insights/components",
+              "apiVersion": "2020-02-02",
+              "name": "[parameters('name')]",
+              "location": "[parameters('location')]",
+              "kind": "web",
+              "properties": {
+                "Application_Type": "web",
+                "IngestionMode": "ApplicationInsights"
+              }
+            }
+          ],
+          "outputs": {
+            "name": {
+              "type": "string",
+              "value": "[parameters('name')]"
+            },
+            "instrumentationKey": {
+              "type": "string",
+              "value": "[reference(resourceId('Microsoft.Insights/components', parameters('name')), '2020-02-02').InstrumentationKey]"
+            }
+          }
+        }
+      }
+    },
+    {
+      "condition": "[parameters('createStaticWebApp')]",
+      "type": "Microsoft.Resources/deployments",
+      "apiVersion": "2022-09-01",
+      "name": "mod-staticwebapp",
+      "properties": {
+        "expressionEvaluationOptions": {
+          "scope": "inner"
+        },
+        "mode": "Incremental",
+        "parameters": {
+          "name": {
+            "value": "[variables('staticWebAppName')]"
+          },
+          "location": {
+            "value": "[parameters('staticWebAppLocation')]"
+          },
+          "skuName": {
+            "value": "[parameters('staticWebAppSku')]"
+          },
+          "tags": {
+            "value": {
+              "project": "[parameters('projectName')]",
+              "environment": "[parameters('environment')]"
+            }
+          },
+          "customDomains": {
+            "value": "[parameters('staticWebAppCustomDomains')]"
+          }
+        },
+        "template": {
+          "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
+          "contentVersion": "1.0.0.0",
+          "metadata": {
+            "_generator": {
+              "name": "bicep",
+              "version": "0.37.4.10188",
+              "templateHash": "9170914062985128731"
+            }
+          },
+          "parameters": {
+            "name": {
+              "type": "string",
+              "metadata": {
+                "description": "Static Web App name."
+              }
+            },
+            "location": {
+              "type": "string",
+              "metadata": {
+                "description": "Azure region for the Static Web App."
+              }
+            },
+            "skuName": {
+              "type": "string",
+              "defaultValue": "Free",
+              "allowedValues": [
+                "Free",
+                "Standard"
+              ],
+              "metadata": {
+                "description": "SKU name (Free or Standard)."
+              }
+            },
+            "tags": {
+              "type": "object",
+              "defaultValue": {},
+              "metadata": {
+                "description": "Optional tags to apply to the Static Web App."
+              }
+            },
+            "allowConfigFileUpdates": {
+              "type": "bool",
+              "defaultValue": true,
+              "metadata": {
+                "description": "Allow config file updates via deployment (keeps repo as source of truth)."
+              }
+            },
+            "customDomains": {
+              "type": "array",
+              "defaultValue": [],
+              "metadata": {
+                "description": "List of custom domains to bind to this Static Web App (requires DNS validation)."
+              }
+            }
+          },
+          "resources": [
+            {
+              "type": "Microsoft.Web/staticSites",
+              "apiVersion": "2023-12-01",
+              "name": "[parameters('name')]",
+              "location": "[parameters('location')]",
+              "tags": "[parameters('tags')]",
+              "sku": {
+                "name": "[parameters('skuName')]",
+                "tier": "[parameters('skuName')]"
+              },
+              "properties": {
+                "allowConfigFileUpdates": "[parameters('allowConfigFileUpdates')]"
+              }
+            },
+            {
+              "copy": {
+                "name": "swaCustomDomains",
+                "count": "[length(parameters('customDomains'))]"
+              },
+              "type": "Microsoft.Web/staticSites/customDomains",
+              "apiVersion": "2023-12-01",
+              "name": "[format('{0}/{1}', parameters('name'), parameters('customDomains')[copyIndex()])]",
+              "properties": {
+                "validationMethod": "dns-txt-token"
+              },
+              "dependsOn": [
+                "[resourceId('Microsoft.Web/staticSites', parameters('name'))]"
+              ]
+            }
+          ],
+          "outputs": {
+            "name": {
+              "type": "string",
+              "value": "[parameters('name')]"
+            },
+            "defaultHostname": {
+              "type": "string",
+              "value": "[reference(resourceId('Microsoft.Web/staticSites', parameters('name')), '2023-12-01').defaultHostname]"
+            },
+            "id": {
+              "type": "string",
+              "value": "[resourceId('Microsoft.Web/staticSites', parameters('name'))]"
+            }
+          }
+        }
+      }
+    },
+    {
+      "condition": "[parameters('enableKeyVault')]",
+      "type": "Microsoft.Resources/deployments",
+      "apiVersion": "2022-09-01",
+      "name": "mod-keyvault",
+      "properties": {
+        "expressionEvaluationOptions": {
+          "scope": "inner"
+        },
+        "mode": "Incremental",
+        "parameters": {
+          "projectName": {
+            "value": "[parameters('projectName')]"
+          },
+          "environment": {
+            "value": "[parameters('environment')]"
+          },
+          "location": {
+            "value": "[parameters('location')]"
+          },
+          "enablePurgeProtection": {
+            "value": "[parameters('enablePurgeProtection')]"
+          },
+          "kvAdminObjectId": {
+            "value": "[parameters('kvAdminObjectId')]"
+          },
+          "allowedIpRanges": {
+            "value": "[parameters('keyVaultAllowedIpRanges')]"
+          },
+          "allowAzureDatacenters": {
+            "value": "[parameters('allowKeyVaultAzureDatacenters')]"
+          }
+        },
+        "template": {
+          "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
+          "contentVersion": "1.0.0.0",
+          "metadata": {
+            "_generator": {
+              "name": "bicep",
+              "version": "0.37.4.10188",
+              "templateHash": "947935899269262658"
+            }
+          },
+          "parameters": {
+            "projectName": {
+              "type": "string"
+            },
+            "environment": {
+              "type": "string"
+            },
+            "location": {
+              "type": "string"
+            },
+            "enablePurgeProtection": {
+              "type": "bool",
+              "defaultValue": false
+            },
+            "kvAdminObjectId": {
+              "type": "securestring",
+              "defaultValue": ""
+            },
+            "allowedIpRanges": {
+              "type": "array",
+              "defaultValue": [],
+              "metadata": {
+                "description": "Optional list of CIDR/IP ranges allowed via Key Vault firewall."
+              }
+            },
+            "allowAzureDatacenters": {
+              "type": "bool",
+              "defaultValue": true,
+              "metadata": {
+                "description": "Allow access from public Azure datacenters (Azure services bypass)."
+              }
+            }
+          },
+          "variables": {
+            "copy": [
+              {
+                "name": "ipRules",
+                "count": "[length(parameters('allowedIpRanges'))]",
+                "input": {
+                  "value": "[string(parameters('allowedIpRanges')[copyIndex('ipRules')])]"
+                }
+              }
+            ],
+            "sanitizedPrefix": "[format('kv{0}{1}', replace(parameters('projectName'), '-', ''), replace(parameters('environment'), '-', ''))]",
+            "kvName": "[toLower(substring(variables('sanitizedPrefix'), 0, min(length(variables('sanitizedPrefix')), 24)))]",
+            "roleSecretsOfficerId": "[subscriptionResourceId('Microsoft.Authorization/roleDefinitions', 'b86a8fe4-44ce-4948-aee5-eccb2c155cd7')]"
+          },
+          "resources": [
+            {
+              "type": "Microsoft.KeyVault/vaults",
+              "apiVersion": "2023-07-01",
+              "name": "[variables('kvName')]",
+              "location": "[parameters('location')]",
+              "properties": {
+                "tenantId": "[tenant().tenantId]",
+                "sku": {
+                  "family": "A",
+                  "name": "standard"
+                },
+                "enableRbacAuthorization": true,
+                "enabledForTemplateDeployment": true,
+                "enabledForDeployment": true,
+                "enabledForDiskEncryption": false,
+                "publicNetworkAccess": "Enabled",
+                "networkAcls": {
+                  "defaultAction": "[if(empty(variables('ipRules')), 'Allow', 'Deny')]",
+                  "bypass": "[if(parameters('allowAzureDatacenters'), 'AzureServices', 'None')]",
+                  "ipRules": "[variables('ipRules')]"
+                },
+                "softDeleteRetentionInDays": 7,
+                "enablePurgeProtection": "[parameters('enablePurgeProtection')]"
+              },
+              "tags": {
+                "project": "[parameters('projectName')]",
+                "env": "[parameters('environment')]"
+              }
+            },
+            {
+              "condition": "[not(empty(parameters('kvAdminObjectId')))]",
+              "type": "Microsoft.Authorization/roleAssignments",
+              "apiVersion": "2022-04-01",
+              "scope": "[format('Microsoft.KeyVault/vaults/{0}', variables('kvName'))]",
+              "name": "[guid(resourceId('Microsoft.KeyVault/vaults', variables('kvName')), parameters('kvAdminObjectId'), 'kv-secrets-officer')]",
+              "properties": {
+                "roleDefinitionId": "[variables('roleSecretsOfficerId')]",
+                "principalId": "[parameters('kvAdminObjectId')]",
+                "principalType": "User"
+              },
+              "dependsOn": [
+                "[resourceId('Microsoft.KeyVault/vaults', variables('kvName'))]"
+              ]
+            }
+          ],
+          "outputs": {
+            "keyVaultName": {
+              "type": "string",
+              "value": "[variables('kvName')]"
+            },
+            "keyVaultUri": {
+              "type": "string",
+              "value": "[reference(resourceId('Microsoft.KeyVault/vaults', variables('kvName')), '2023-07-01').vaultUri]"
+            },
+            "keyVaultId": {
+              "type": "string",
+              "value": "[resourceId('Microsoft.KeyVault/vaults', variables('kvName'))]"
+            }
+          }
+        }
+      }
+    },
+    {
+      "condition": "[and(parameters('enableKeyVault'), or(parameters('createFunctionApp'), not(empty(parameters('functionAppPrincipalId')))))]",
+      "type": "Microsoft.Resources/deployments",
+      "apiVersion": "2022-09-01",
+      "name": "mod-kv-rbac",
+      "properties": {
+        "expressionEvaluationOptions": {
+          "scope": "inner"
+        },
+        "mode": "Incremental",
+        "parameters": {
+          "keyVaultId": {
+            "value": "[reference(resourceId('Microsoft.Resources/deployments', 'mod-keyvault'), '2022-09-01').outputs.keyVaultId.value]"
+          },
+          "principalId": "[if(parameters('createFunctionApp'), createObject('value', reference(resourceId('Microsoft.Resources/deployments', 'mod-functionapp'), '2022-09-01').outputs.principalId.value), createObject('value', parameters('functionAppPrincipalId')))]"
+        },
+        "template": {
+          "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
+          "contentVersion": "1.0.0.0",
+          "metadata": {
+            "_generator": {
+              "name": "bicep",
+              "version": "0.37.4.10188",
+              "templateHash": "7409728448770319887"
+            }
+          },
+          "parameters": {
+            "keyVaultId": {
+              "type": "string",
+              "metadata": {
+                "description": "Key Vault resource ID."
+              }
+            },
+            "principalId": {
+              "type": "string",
+              "metadata": {
+                "description": "Principal ID to grant Key Vault Secrets User (Function App MI)."
+              }
+            }
+          },
+          "variables": {
+            "roleSecretsUserId": "[subscriptionResourceId('Microsoft.Authorization/roleDefinitions', '4633458b-17de-408a-b874-0445c86b69e6')]"
+          },
+          "resources": [
+            {
+              "type": "Microsoft.Authorization/roleAssignments",
+              "apiVersion": "2022-04-01",
+              "scope": "[format('Microsoft.KeyVault/vaults/{0}', last(split(parameters('keyVaultId'), '/')))]",
+              "name": "[guid(resourceId('Microsoft.KeyVault/vaults', last(split(parameters('keyVaultId'), '/'))), parameters('principalId'), 'kv-secrets-user')]",
+              "properties": {
+                "roleDefinitionId": "[variables('roleSecretsUserId')]",
+                "principalId": "[parameters('principalId')]",
+                "principalType": "ServicePrincipal"
+              }
+            }
+          ]
+        }
+      },
+      "dependsOn": [
+        "[resourceId('Microsoft.Resources/deployments', 'mod-functionapp')]",
+        "[resourceId('Microsoft.Resources/deployments', 'mod-keyvault')]"
+      ]
+    },
+    {
+      "type": "Microsoft.Resources/deployments",
+      "apiVersion": "2022-09-01",
+      "name": "mod-privatelink",
+      "properties": {
+        "expressionEvaluationOptions": {
+          "scope": "inner"
+        },
+        "mode": "Incremental",
+        "parameters": {
+          "location": {
+            "value": "[parameters('location')]"
+          },
+          "createNewVnet": {
+            "value": "[parameters('createNewVnet')]"
+          },
+          "vnetName": {
+            "value": "[parameters('vnetName')]"
+          },
+          "vnetAddressPrefix": {
+            "value": "[parameters('vnetAddressPrefix')]"
+          },
+          "workloadSubnetPrefix": {
+            "value": "[parameters('workloadSubnetPrefix')]"
+          },
+          "peSubnetPrefix": {
+            "value": "[parameters('peSubnetPrefix')]"
+          },
+          "existingVnetId": {
+            "value": "[parameters('existingVnetId')]"
+          },
+          "peSubnetResourceId": {
+            "value": "[parameters('peSubnetResourceId')]"
+          },
+          "storageAccountId": {
+            "value": "[reference(resourceId('Microsoft.Resources/deployments', 'mod-storage'), '2022-09-01').outputs.storageAccountId.value]"
+          },
+          "cosmosAccountId": {
+            "value": "[reference(resourceId('Microsoft.Resources/deployments', 'mod-cosmos'), '2022-09-01').outputs.accountId.value]"
+          },
+          "keyVaultId": "[if(parameters('enableKeyVault'), createObject('value', reference(resourceId('Microsoft.Resources/deployments', 'mod-keyvault'), '2022-09-01').outputs.keyVaultId.value), createObject('value', ''))]",
+          "enableStoragePrivateLink": {
+            "value": "[parameters('enableStoragePrivateLink')]"
+          },
+          "enableCosmosPrivateLink": {
+            "value": "[parameters('enableCosmosPrivateLink')]"
+          },
+          "enableKeyVaultPrivateLink": {
+            "value": "[and(parameters('enableKeyVaultPrivateLink'), parameters('enableKeyVault'))]"
+          },
+          "enablePrivateLink": {
+            "value": "[parameters('enablePrivateLink')]"
+          },
+          "workloadSubnetResourceId": {
+            "value": ""
+          }
+        },
+        "template": {
+          "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
+          "contentVersion": "1.0.0.0",
+          "metadata": {
+            "_generator": {
+              "name": "bicep",
+              "version": "0.37.4.10188",
+              "templateHash": "2064013450010928280"
+            }
+          },
+          "parameters": {
+            "location": {
+              "type": "string"
+            },
+            "createNewVnet": {
+              "type": "bool",
+              "defaultValue": true
+            },
+            "vnetName": {
+              "type": "string",
+              "defaultValue": "vnet-pe"
+            },
+            "vnetAddressPrefix": {
+              "type": "string",
+              "defaultValue": "10.20.0.0/16"
+            },
+            "workloadSubnetPrefix": {
+              "type": "string",
+              "defaultValue": "10.20.0.0/24"
+            },
+            "peSubnetPrefix": {
+              "type": "string",
+              "defaultValue": "10.20.1.0/24"
+            },
+            "storageAccountId": {
+              "type": "string"
+            },
+            "cosmosAccountId": {
+              "type": "string"
+            },
+            "keyVaultId": {
+              "type": "string",
+              "defaultValue": ""
+            },
+            "enableStoragePrivateLink": {
+              "type": "bool",
+              "defaultValue": false
+            },
+            "enableCosmosPrivateLink": {
+              "type": "bool",
+              "defaultValue": false
+            },
+            "enableKeyVaultPrivateLink": {
+              "type": "bool",
+              "defaultValue": false
+            },
+            "enablePrivateLink": {
+              "type": "bool",
+              "defaultValue": true
+            },
+            "existingVnetId": {
+              "type": "string",
+              "defaultValue": "",
+              "metadata": {
+                "description": "Existing VNet resource ID when reusing an existing network."
+              }
+            },
+            "peSubnetResourceId": {
+              "type": "string",
+              "defaultValue": "",
+              "metadata": {
+                "description": "Private endpoint subnet resource ID when createNewVnet=false."
+              }
+            },
+            "workloadSubnetResourceId": {
+              "type": "string",
+              "defaultValue": "",
+              "metadata": {
+                "description": "Workload subnet resource ID when createNewVnet=false."
+              }
+            }
+          },
+          "variables": {
+            "workloadSubnetId": "[if(not(parameters('enablePrivateLink')), '', if(parameters('createNewVnet'), resourceId('Microsoft.Network/virtualNetworks/subnets', parameters('vnetName'), 'workload'), parameters('workloadSubnetResourceId')))]",
+            "effectiveVnetId": "[if(not(parameters('enablePrivateLink')), '', if(parameters('createNewVnet'), resourceId('Microsoft.Network/virtualNetworks', parameters('vnetName')), parameters('existingVnetId')))]",
+            "peSubnetId": "[if(not(parameters('enablePrivateLink')), '', if(parameters('createNewVnet'), resourceId('Microsoft.Network/virtualNetworks/subnets', parameters('vnetName'), 'privatelink'), parameters('peSubnetResourceId')))]",
+            "storageSuffix": "[environment().suffixes.storage]",
+            "blobZoneName": "[format('privatelink.blob.{0}', variables('storageSuffix'))]",
+            "queueZoneName": "[format('privatelink.queue.{0}', variables('storageSuffix'))]",
+            "cosmosZoneName": "privatelink.documents.azure.com",
+            "keyVaultZoneName": "privatelink.vaultcore.azure.net"
+          },
+          "resources": [
+            {
+              "condition": "[and(parameters('enablePrivateLink'), parameters('createNewVnet'))]",
+              "type": "Microsoft.Network/virtualNetworks",
+              "apiVersion": "2023-09-01",
+              "name": "[parameters('vnetName')]",
+              "location": "[parameters('location')]",
+              "properties": {
+                "addressSpace": {
+                  "addressPrefixes": [
+                    "[parameters('vnetAddressPrefix')]"
+                  ]
+                },
+                "subnets": [
+                  {
+                    "name": "workload",
+                    "properties": {
+                      "addressPrefix": "[parameters('workloadSubnetPrefix')]",
+                      "delegations": [
+                        {
+                          "name": "delegation-functions",
+                          "properties": {
+                            "serviceName": "Microsoft.Web/serverFarms"
+                          }
+                        }
+                      ]
+                    }
+                  },
+                  {
+                    "name": "privatelink",
+                    "properties": {
+                      "addressPrefix": "[parameters('peSubnetPrefix')]",
+                      "privateEndpointNetworkPolicies": "Disabled"
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "condition": "[and(parameters('enablePrivateLink'), parameters('enableStoragePrivateLink'))]",
+              "type": "Microsoft.Network/privateDnsZones",
+              "apiVersion": "2020-06-01",
+              "name": "[variables('blobZoneName')]",
+              "location": "global"
+            },
+            {
+              "condition": "[and(parameters('enablePrivateLink'), parameters('enableStoragePrivateLink'))]",
+              "type": "Microsoft.Network/privateDnsZones",
+              "apiVersion": "2020-06-01",
+              "name": "[variables('queueZoneName')]",
+              "location": "global"
+            },
+            {
+              "condition": "[and(parameters('enablePrivateLink'), parameters('enableCosmosPrivateLink'))]",
+              "type": "Microsoft.Network/privateDnsZones",
+              "apiVersion": "2020-06-01",
+              "name": "[variables('cosmosZoneName')]",
+              "location": "global"
+            },
+            {
+              "condition": "[and(and(parameters('enablePrivateLink'), parameters('enableKeyVaultPrivateLink')), not(empty(parameters('keyVaultId'))))]",
+              "type": "Microsoft.Network/privateDnsZones",
+              "apiVersion": "2020-06-01",
+              "name": "[variables('keyVaultZoneName')]",
+              "location": "global"
+            },
+            {
+              "condition": "[and(parameters('enablePrivateLink'), parameters('enableStoragePrivateLink'))]",
+              "type": "Microsoft.Network/privateDnsZones/virtualNetworkLinks",
+              "apiVersion": "2020-06-01",
+              "name": "[format('{0}/{1}', variables('blobZoneName'), 'link-vnet')]",
+              "location": "global",
+              "properties": {
+                "registrationEnabled": false,
+                "virtualNetwork": {
+                  "id": "[variables('effectiveVnetId')]"
+                }
+              },
+              "dependsOn": [
+                "[resourceId('Microsoft.Network/privateDnsZones', variables('blobZoneName'))]",
+                "[resourceId('Microsoft.Network/virtualNetworks', parameters('vnetName'))]"
+              ]
+            },
+            {
+              "condition": "[and(parameters('enablePrivateLink'), parameters('enableStoragePrivateLink'))]",
+              "type": "Microsoft.Network/privateDnsZones/virtualNetworkLinks",
+              "apiVersion": "2020-06-01",
+              "name": "[format('{0}/{1}', variables('queueZoneName'), 'link-vnet')]",
+              "location": "global",
+              "properties": {
+                "registrationEnabled": false,
+                "virtualNetwork": {
+                  "id": "[variables('effectiveVnetId')]"
+                }
+              },
+              "dependsOn": [
+                "[resourceId('Microsoft.Network/privateDnsZones', variables('queueZoneName'))]",
+                "[resourceId('Microsoft.Network/virtualNetworks', parameters('vnetName'))]"
+              ]
+            },
+            {
+              "condition": "[and(parameters('enablePrivateLink'), parameters('enableCosmosPrivateLink'))]",
+              "type": "Microsoft.Network/privateDnsZones/virtualNetworkLinks",
+              "apiVersion": "2020-06-01",
+              "name": "[format('{0}/{1}', variables('cosmosZoneName'), 'link-vnet')]",
+              "location": "global",
+              "properties": {
+                "registrationEnabled": false,
+                "virtualNetwork": {
+                  "id": "[variables('effectiveVnetId')]"
+                }
+              },
+              "dependsOn": [
+                "[resourceId('Microsoft.Network/privateDnsZones', variables('cosmosZoneName'))]",
+                "[resourceId('Microsoft.Network/virtualNetworks', parameters('vnetName'))]"
+              ]
+            },
+            {
+              "condition": "[and(and(parameters('enablePrivateLink'), parameters('enableKeyVaultPrivateLink')), not(empty(parameters('keyVaultId'))))]",
+              "type": "Microsoft.Network/privateDnsZones/virtualNetworkLinks",
+              "apiVersion": "2020-06-01",
+              "name": "[format('{0}/{1}', variables('keyVaultZoneName'), 'link-vnet')]",
+              "location": "global",
+              "properties": {
+                "registrationEnabled": false,
+                "virtualNetwork": {
+                  "id": "[variables('effectiveVnetId')]"
+                }
+              },
+              "dependsOn": [
+                "[resourceId('Microsoft.Network/privateDnsZones', variables('keyVaultZoneName'))]",
+                "[resourceId('Microsoft.Network/virtualNetworks', parameters('vnetName'))]"
+              ]
+            },
+            {
+              "condition": "[and(parameters('enablePrivateLink'), parameters('enableStoragePrivateLink'))]",
+              "type": "Microsoft.Network/privateEndpoints",
+              "apiVersion": "2023-05-01",
+              "name": "pe-blob",
+              "location": "[parameters('location')]",
+              "properties": {
+                "subnet": {
+                  "id": "[variables('peSubnetId')]"
+                },
+                "privateLinkServiceConnections": [
+                  {
+                    "name": "blob-conn",
+                    "properties": {
+                      "privateLinkServiceId": "[parameters('storageAccountId')]",
+                      "groupIds": [
+                        "blob"
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "condition": "[and(parameters('enablePrivateLink'), parameters('enableStoragePrivateLink'))]",
+              "type": "Microsoft.Network/privateEndpoints/privateDnsZoneGroups",
+              "apiVersion": "2020-05-01",
+              "name": "[format('{0}/{1}', 'pe-blob', 'blob-dns')]",
+              "location": "[parameters('location')]",
+              "properties": {
+                "privateDnsZoneConfigs": [
+                  {
+                    "name": "blob",
+                    "properties": {
+                      "privateDnsZoneId": "[resourceId('Microsoft.Network/privateDnsZones', variables('blobZoneName'))]"
+                    }
+                  }
+                ]
+              },
+              "dependsOn": [
+                "[resourceId('Microsoft.Network/privateDnsZones', variables('blobZoneName'))]",
+                "[resourceId('Microsoft.Network/privateEndpoints', 'pe-blob')]"
+              ]
+            },
+            {
+              "condition": "[and(parameters('enablePrivateLink'), parameters('enableStoragePrivateLink'))]",
+              "type": "Microsoft.Network/privateEndpoints",
+              "apiVersion": "2023-05-01",
+              "name": "pe-queue",
+              "location": "[parameters('location')]",
+              "properties": {
+                "subnet": {
+                  "id": "[variables('peSubnetId')]"
+                },
+                "privateLinkServiceConnections": [
+                  {
+                    "name": "queue-conn",
+                    "properties": {
+                      "privateLinkServiceId": "[parameters('storageAccountId')]",
+                      "groupIds": [
+                        "queue"
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "condition": "[and(parameters('enablePrivateLink'), parameters('enableStoragePrivateLink'))]",
+              "type": "Microsoft.Network/privateEndpoints/privateDnsZoneGroups",
+              "apiVersion": "2020-05-01",
+              "name": "[format('{0}/{1}', 'pe-queue', 'queue-dns')]",
+              "location": "[parameters('location')]",
+              "properties": {
+                "privateDnsZoneConfigs": [
+                  {
+                    "name": "queue",
+                    "properties": {
+                      "privateDnsZoneId": "[resourceId('Microsoft.Network/privateDnsZones', variables('queueZoneName'))]"
+                    }
+                  }
+                ]
+              },
+              "dependsOn": [
+                "[resourceId('Microsoft.Network/privateDnsZones', variables('queueZoneName'))]",
+                "[resourceId('Microsoft.Network/privateEndpoints', 'pe-queue')]"
+              ]
+            },
+            {
+              "condition": "[and(parameters('enablePrivateLink'), parameters('enableCosmosPrivateLink'))]",
+              "type": "Microsoft.Network/privateEndpoints",
+              "apiVersion": "2023-05-01",
+              "name": "pe-cosmos",
+              "location": "[parameters('location')]",
+              "properties": {
+                "subnet": {
+                  "id": "[variables('peSubnetId')]"
+                },
+                "privateLinkServiceConnections": [
+                  {
+                    "name": "cosmos-conn",
+                    "properties": {
+                      "privateLinkServiceId": "[parameters('cosmosAccountId')]",
+                      "groupIds": [
+                        "Sql"
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "condition": "[and(parameters('enablePrivateLink'), parameters('enableCosmosPrivateLink'))]",
+              "type": "Microsoft.Network/privateEndpoints/privateDnsZoneGroups",
+              "apiVersion": "2020-05-01",
+              "name": "[format('{0}/{1}', 'pe-cosmos', 'cosmos-dns')]",
+              "location": "[parameters('location')]",
+              "properties": {
+                "privateDnsZoneConfigs": [
+                  {
+                    "name": "documents",
+                    "properties": {
+                      "privateDnsZoneId": "[resourceId('Microsoft.Network/privateDnsZones', variables('cosmosZoneName'))]"
+                    }
+                  }
+                ]
+              },
+              "dependsOn": [
+                "[resourceId('Microsoft.Network/privateDnsZones', variables('cosmosZoneName'))]",
+                "[resourceId('Microsoft.Network/privateEndpoints', 'pe-cosmos')]"
+              ]
+            },
+            {
+              "condition": "[and(and(parameters('enablePrivateLink'), parameters('enableKeyVaultPrivateLink')), not(empty(parameters('keyVaultId'))))]",
+              "type": "Microsoft.Network/privateEndpoints",
+              "apiVersion": "2023-05-01",
+              "name": "pe-kv",
+              "location": "[parameters('location')]",
+              "properties": {
+                "subnet": {
+                  "id": "[variables('peSubnetId')]"
+                },
+                "privateLinkServiceConnections": [
+                  {
+                    "name": "kv-conn",
+                    "properties": {
+                      "privateLinkServiceId": "[parameters('keyVaultId')]",
+                      "groupIds": [
+                        "vault"
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "condition": "[and(and(parameters('enablePrivateLink'), parameters('enableKeyVaultPrivateLink')), not(empty(parameters('keyVaultId'))))]",
+              "type": "Microsoft.Network/privateEndpoints/privateDnsZoneGroups",
+              "apiVersion": "2020-05-01",
+              "name": "[format('{0}/{1}', 'pe-kv', 'kv-dns')]",
+              "location": "[parameters('location')]",
+              "properties": {
+                "privateDnsZoneConfigs": [
+                  {
+                    "name": "vault",
+                    "properties": {
+                      "privateDnsZoneId": "[resourceId('Microsoft.Network/privateDnsZones', variables('keyVaultZoneName'))]"
+                    }
+                  }
+                ]
+              },
+              "dependsOn": [
+                "[resourceId('Microsoft.Network/privateDnsZones', variables('keyVaultZoneName'))]",
+                "[resourceId('Microsoft.Network/privateEndpoints', 'pe-kv')]"
+              ]
+            }
+          ],
+          "outputs": {
+            "vnetId": {
+              "type": "string",
+              "value": "[variables('effectiveVnetId')]"
+            },
+            "peSubnetOut": {
+              "type": "string",
+              "value": "[variables('peSubnetId')]"
+            },
+            "workloadSubnetOut": {
+              "type": "string",
+              "value": "[variables('workloadSubnetId')]"
+            }
+          }
+        }
+      },
+      "dependsOn": [
+        "[resourceId('Microsoft.Resources/deployments', 'mod-cosmos')]",
+        "[resourceId('Microsoft.Resources/deployments', 'mod-keyvault')]",
+        "[resourceId('Microsoft.Resources/deployments', 'mod-storage')]"
+      ]
+    },
+    {
+      "condition": "[parameters('createFunctionApp')]",
+      "type": "Microsoft.Resources/deployments",
+      "apiVersion": "2022-09-01",
+      "name": "mod-functionapp",
+      "properties": {
+        "expressionEvaluationOptions": {
+          "scope": "inner"
+        },
+        "mode": "Incremental",
+        "parameters": {
+          "name": {
+            "value": "[variables('funcName')]"
+          },
+          "planName": {
+            "value": "[variables('planName')]"
+          },
+          "planSkuName": {
+            "value": "[parameters('functionPlanSkuName')]"
+          },
+          "planSkuTier": {
+            "value": "[parameters('functionPlanSkuTier')]"
+          },
+          "planSkuCapacity": {
+            "value": "[parameters('functionPlanSkuCapacity')]"
+          },
+          "location": {
+            "value": "[parameters('location')]"
+          },
+          "storageConn": {
+            "value": "[reference(resourceId('Microsoft.Resources/deployments', 'mod-storage'), '2022-09-01').outputs.connectionString.value]"
+          },
+          "storageAccountName": {
+            "value": "[reference(resourceId('Microsoft.Resources/deployments', 'mod-storage'), '2022-09-01').outputs.storageAccountName.value]"
+          },
+          "storageAccountKey": {
+            "value": "[reference(resourceId('Microsoft.Resources/deployments', 'mod-storage'), '2022-09-01').outputs.accountPrimaryKey.value]"
+          },
+          "appInsightsInstrumentationKey": {
+            "value": "[reference(resourceId('Microsoft.Resources/deployments', 'mod-appi'), '2022-09-01').outputs.instrumentationKey.value]"
+          },
+          "cosmosDbName": {
+            "value": "[parameters('cosmosDbName')]"
+          },
+          "cosmosConnectionString": {
+            "value": "[reference(resourceId('Microsoft.Resources/deployments', 'mod-cosmos'), '2022-09-01').outputs.connectionString.value]"
+          },
+          "uploadsContainerName": {
+            "value": "[parameters('uploadsContainerName')]"
+          },
+          "assetsContainerName": {
+            "value": "[parameters('assetsContainerName')]"
+          },
+          "returnsContainerName": {
+            "value": "[parameters('returnsContainerName')]"
+          },
+          "mockupsContainerName": {
+            "value": "[parameters('mockupsContainerName')]"
+          },
+          "mockupAssetsContainerName": {
+            "value": "[parameters('mockupAssetsContainerName')]"
+          },
+          "commentsImagesContainerName": {
+            "value": "[parameters('commentsImagesContainerName')]"
+          },
+          "articlesImagesContainerName": {
+            "value": "[parameters('articlesImagesContainerName')]"
+          },
+          "cartoonizeQueueName": {
+            "value": "[parameters('cartoonizeQueueName')]"
+          },
+          "mockupQueueName": {
+            "value": "[parameters('mockupQueueName')]"
+          },
+          "localMockupQueueName": {
+            "value": "[parameters('localMockupQueueName')]"
+          },
+          "disableLocalMockupQueue": {
+            "value": "[parameters('createMockupFunctionApp')]"
+          },
+          "storeMockupQueueName": {
+            "value": "[parameters('storeMockupInitQueueName')]"
+          },
+          "mockupNotifyQueueName": {
+            "value": "[parameters('mockupNotifyQueueName')]"
+          },
+          "environment": {
+            "value": "[parameters('environment')]"
+          },
+          "printfulStoreId": {
+            "value": "[parameters('printfulStoreId')]"
+          },
+          "printfulAutoConfirm": {
+            "value": "[parameters('printfulAutoConfirm')]"
+          },
+          "customAppSettings": {
+            "value": "[parameters('functionAppSettings')]"
+          },
+          "alwaysOn": {
+            "value": "[parameters('functionAlwaysOn')]"
+          },
+          "useKvRefs": {
+            "value": "[parameters('useKvRefs')]"
+          },
+          "keyVaultUri": "[if(parameters('enableKeyVault'), createObject('value', reference(resourceId('Microsoft.Resources/deployments', 'mod-keyvault'), '2022-09-01').outputs.keyVaultUri.value), createObject('value', ''))]",
+          "kvSettingsMap": {
+            "value": "[parameters('kvSettingsMap')]"
+          },
+          "workloadSubnetId": "[if(parameters('enablePrivateLink'), createObject('value', reference(resourceId('Microsoft.Resources/deployments', 'mod-privatelink'), '2022-09-01').outputs.workloadSubnetOut.value), createObject('value', ''))]",
+          "corsAllowedOrigins": {
+            "value": "[union(parameters('functionCorsAllowedOrigins'), if(empty(if(parameters('createStaticWebApp'), format('https://{0}', reference(resourceId('Microsoft.Resources/deployments', 'mod-staticwebapp'), '2022-09-01').outputs.defaultHostname.value), '')), createArray(), createArray(if(parameters('createStaticWebApp'), format('https://{0}', reference(resourceId('Microsoft.Resources/deployments', 'mod-staticwebapp'), '2022-09-01').outputs.defaultHostname.value), ''))), variables('staticWebCustomOrigins'))]"
+          },
+          "customDomains": {
+            "value": "[parameters('functionAppCustomDomains')]"
+          },
+          "managedCertDomains": {
+            "value": "[parameters('functionAppManagedCertDomains')]"
+          }
+        },
+        "template": {
+          "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
+          "contentVersion": "1.0.0.0",
+          "metadata": {
+            "_generator": {
+              "name": "bicep",
+              "version": "0.37.4.10188",
+              "templateHash": "2278154026513190659"
+            }
+          },
+          "parameters": {
+            "name": {
+              "type": "string"
+            },
+            "planName": {
+              "type": "string"
+            },
+            "planSkuName": {
+              "type": "string",
+              "defaultValue": "Y1",
+              "metadata": {
+                "description": "App Service Plan SKU name (e.g., Y1 for Consumption, B1 for Basic, S1 for Standard, EP1 for Premium)."
+              }
+            },
+            "planSkuTier": {
+              "type": "string",
+              "defaultValue": "Dynamic",
+              "metadata": {
+                "description": "App Service Plan SKU tier (Dynamic, Basic, Standard, PremiumV2, ElasticPremium, etc.)."
+              }
+            },
+            "planSkuCapacity": {
+              "type": "int",
+              "defaultValue": 1,
+              "metadata": {
+                "description": "App Service Plan capacity (instances) for non-consumption plans."
+              }
+            },
+            "location": {
+              "type": "string"
+            },
+            "storageConn": {
+              "type": "securestring"
+            },
+            "storageAccountName": {
+              "type": "string"
+            },
+            "storageAccountKey": {
+              "type": "securestring"
+            },
+            "appInsightsInstrumentationKey": {
+              "type": "string"
+            },
+            "cosmosDbName": {
+              "type": "string"
+            },
+            "cosmosConnectionString": {
+              "type": "securestring"
+            },
+            "uploadsContainerName": {
+              "type": "string",
+              "defaultValue": "pet-images"
+            },
+            "assetsContainerName": {
+              "type": "string",
+              "defaultValue": "pet-assets"
+            },
+            "returnsContainerName": {
+              "type": "string",
+              "defaultValue": "pet-returns"
+            },
+            "mockupsContainerName": {
+              "type": "string",
+              "defaultValue": "mockups"
+            },
+            "mockupAssetsContainerName": {
+              "type": "string",
+              "defaultValue": "mockup-assets"
+            },
+            "commentsImagesContainerName": {
+              "type": "string",
+              "defaultValue": "comment-images"
+            },
+            "articlesImagesContainerName": {
+              "type": "string",
+              "defaultValue": "article-images"
+            },
+            "cartoonizeQueueName": {
+              "type": "string",
+              "defaultValue": "cartoonize"
+            },
+            "mockupQueueName": {
+              "type": "string",
+              "defaultValue": "printful-mockups"
+            },
+            "localMockupQueueName": {
+              "type": "string",
+              "defaultValue": "local-mockups"
+            },
+            "disableLocalMockupQueue": {
+              "type": "bool",
+              "defaultValue": false,
+              "metadata": {
+                "description": "Set to true to disable the local mockup queue trigger (use when running a dedicated mockup function app)"
+              }
+            },
+            "storeMockupQueueName": {
+              "type": "string",
+              "defaultValue": "store-mockup-init"
+            },
+            "b2cDomain": {
+              "type": "string",
+              "defaultValue": "00000000-0000-0000-0000-000000000000.ciamlogin.com"
+            },
+            "b2cClientId": {
+              "type": "string",
+              "defaultValue": "11111111-1111-1111-1111-111111111111"
+            },
+            "b2cTenantId": {
+              "type": "string",
+              "defaultValue": "00000000-0000-0000-0000-000000000000"
+            },
+            "b2CApiAudience": {
+              "type": "string",
+              "defaultValue": "22222222-2222-2222-2222-222222222222"
+            },
+            "b2cAuthority": {
+              "type": "string",
+              "defaultValue": "https://00000000-0000-0000-0000-000000000000.ciamlogin.com/00000000-0000-0000-0000-000000000000"
+            },
+            "mockupNotifyQueueName": {
+              "type": "string",
+              "defaultValue": "mockup-ready-notifications"
+            },
+            "environment": {
+              "type": "string",
+              "defaultValue": "dev"
+            },
+            "printfulStoreId": {
+              "type": "string",
+              "defaultValue": "00000001"
+            },
+            "printfulAutoConfirm": {
+              "type": "string",
+              "defaultValue": "false"
+            },
+            "mockupRateLimitMs": {
+              "type": "string",
+              "defaultValue": "600"
+            },
+            "enableMockupPolling": {
+              "type": "string",
+              "defaultValue": "true"
+            },
+            "mockupPollSchedule": {
+              "type": "string",
+              "defaultValue": "0 */1 * * * *"
+            },
+            "customDomains": {
+              "type": "array",
+              "defaultValue": [],
+              "metadata": {
+                "description": "Custom domains to bind to the Function App (CNAME)."
+              }
+            },
+            "managedCertDomains": {
+              "type": "array",
+              "defaultValue": "[parameters('customDomains')]",
+              "metadata": {
+                "description": "Custom domains to issue managed certificates for (must match customDomains order)."
+              }
+            },
+            "workloadSubnetId": {
+              "type": "string",
+              "defaultValue": "",
+              "metadata": {
+                "description": "Subnet resource ID for Function App VNet integration."
+              }
+            },
+            "customAppSettings": {
+              "type": "object",
+              "defaultValue": {},
+              "metadata": {
+                "description": "Arbitrary additional app settings injected verbatim."
+              }
+            },
+            "useKvRefs": {
+              "type": "bool",
+              "defaultValue": false,
+              "metadata": {
+                "description": "If true, add Key Vault references for configured secrets."
+              }
+            },
+            "keyVaultUri": {
+              "type": "string",
+              "defaultValue": "",
+              "metadata": {
+                "description": "Key Vault URI (e.g., https://your-kv-host/). Only used when useKvRefs=true."
+              }
+            },
+            "kvSettingsMap": {
+              "type": "object",
+              "defaultValue": {
+                "STRIPE_SECRET_KEY": "STRIPE-SECRET-KEY",
+                "STRIPE_PUBLISHABLE_KEY": "STRIPE-PUBLISHABLE-KEY",
+                "STRIPE_WEBHOOK_SECRET": "STRIPE-WEBHOOK-SECRET",
+                "OPENAI_API_KEY": "OPENAI-API-KEY",
+                "PRINTFUL_API_KEY": "PRINTFUL-API-KEY",
+                "PRINTFUL_WEBHOOK_TOKEN": "PRINTFUL-WEBHOOK-TOKEN",
+                "SHIPPO_API_KEY": "SHIPPO-API-KEY",
+                "SHIPPO_WEBHOOK_TOKEN": "SHIPPO-WEBHOOK-TOKEN",
+                "ADMIN_API_KEY": "ADMIN-API-KEY",
+                "GUEST_JWK_PRIVATE": "GUEST-JWK-PRIVATE",
+                "GUEST_JWK_PUBLIC": "GUEST-JWK-PUBLIC",
+                "COSMOS_CONN_STRING": "COSMOS-CONN-STRING"
+              },
+              "metadata": {
+                "description": "Map of Function App setting name -> Key Vault secret name."
+              }
+            },
+            "alwaysOn": {
+              "type": "bool",
+              "defaultValue": false,
+              "metadata": {
+                "description": "Enable Always On for dedicated plans (Basic and above). Ignored on Consumption."
+              }
+            },
+            "corsAllowedOrigins": {
+              "type": "array",
+              "defaultValue": [],
+              "metadata": {
+                "description": "CORS allowed origins for the Function App (siteConfig.cors). Leave empty to skip ARM-level CORS config."
+              }
+            }
+          },
+          "variables": {
+            "copy": [
+              {
+                "name": "kvSecretSettings",
+                "count": "[length(if(and(parameters('useKvRefs'), not(empty(parameters('keyVaultUri')))), items(parameters('kvSettingsMap')), createArray()))]",
+                "input": {
+                  "name": "[if(and(parameters('useKvRefs'), not(empty(parameters('keyVaultUri')))), items(parameters('kvSettingsMap')), createArray())[copyIndex('kvSecretSettings')].key]",
+                  "value": "[format('@Microsoft.KeyVault(SecretUri={0}secrets/{1})', parameters('keyVaultUri'), if(and(parameters('useKvRefs'), not(empty(parameters('keyVaultUri')))), items(parameters('kvSettingsMap')), createArray())[copyIndex('kvSecretSettings')].value)]"
+                }
+              },
+              {
+                "name": "customSettings",
+                "count": "[length(items(parameters('customAppSettings')))]",
+                "input": {
+                  "name": "[items(parameters('customAppSettings'))[copyIndex('customSettings')].key]",
+                  "value": "[string(items(parameters('customAppSettings'))[copyIndex('customSettings')].value)]"
+                }
+              }
+            ],
+            "planSku": "[if(equals(parameters('planSkuTier'), 'Dynamic'), createObject('name', parameters('planSkuName'), 'tier', parameters('planSkuTier')), createObject('name', parameters('planSkuName'), 'tier', parameters('planSkuTier'), 'capacity', parameters('planSkuCapacity')))]",
+            "networkSettings": "[if(empty(parameters('workloadSubnetId')), createArray(), createArray(createObject('name', 'WEBSITE_VNET_ROUTE_ALL', 'value', '1')))]",
+            "baseSettings": [
+              {
+                "name": "FUNCTIONS_WORKER_RUNTIME",
+                "value": "node"
+              },
+              {
+                "name": "FUNCTIONS_EXTENSION_VERSION",
+                "value": "~4"
+              },
+              {
+                "name": "WEBSITE_RUN_FROM_PACKAGE",
+                "value": "1"
+              },
+              {
+                "name": "APPINSIGHTS_INSTRUMENTATIONKEY",
+                "value": "[parameters('appInsightsInstrumentationKey')]"
+              },
+              {
+                "name": "APPLICATIONINSIGHTS_CONNECTION_STRING",
+                "value": "[format('InstrumentationKey={0}', parameters('appInsightsInstrumentationKey'))]"
+              },
+              {
+                "name": "APP_ENV",
+                "value": "[parameters('environment')]"
+              },
+              {
+                "name": "NODE_ENV",
+                "value": "[parameters('environment')]"
+              }
+            ],
+            "storageSettings": [
+              {
+                "name": "AzureWebJobsStorage",
+                "value": "[parameters('storageConn')]"
+              },
+              {
+                "name": "STORAGE_CONN",
+                "value": "[parameters('storageConn')]"
+              },
+              {
+                "name": "STORAGE_ACCOUNT",
+                "value": "[parameters('storageAccountName')]"
+              },
+              {
+                "name": "STORAGE_KEY",
+                "value": "[parameters('storageAccountKey')]"
+              },
+              {
+                "name": "UPLOADS_CONTAINER",
+                "value": "[parameters('uploadsContainerName')]"
+              },
+              {
+                "name": "ASSETS_CONTAINER",
+                "value": "[parameters('assetsContainerName')]"
+              },
+              {
+                "name": "RETURNS_CONTAINER",
+                "value": "[parameters('returnsContainerName')]"
+              },
+              {
+                "name": "MOCKUP_CONTAINER",
+                "value": "[parameters('mockupsContainerName')]"
+              },
+              {
+                "name": "MOCKUP_ASSETS_CONTAINER",
+                "value": "[parameters('mockupAssetsContainerName')]"
+              },
+              {
+                "name": "LOCAL_MOCKUP_ASSET_CONTAINER",
+                "value": "[parameters('mockupAssetsContainerName')]"
+              },
+              {
+                "name": "COMMENTS_IMAGES_CONTAINER",
+                "value": "[parameters('commentsImagesContainerName')]"
+              },
+              {
+                "name": "ARTICLES_IMAGES_CONTAINER",
+                "value": "[parameters('articlesImagesContainerName')]"
+              },
+              {
+                "name": "BLOB_CONTAINER",
+                "value": "[parameters('uploadsContainerName')]"
+              }
+            ],
+            "effectiveLocalMockupQueue": "[if(parameters('disableLocalMockupQueue'), 'local-mockups-disabled', parameters('localMockupQueueName'))]",
+            "queueSettings": [
+              {
+                "name": "QUEUE_NAME",
+                "value": "[parameters('cartoonizeQueueName')]"
+              },
+              {
+                "name": "CARTOONIZE_QUEUE",
+                "value": "[parameters('cartoonizeQueueName')]"
+              },
+              {
+                "name": "MOCKUP_QUEUE_NAME",
+                "value": "[parameters('mockupQueueName')]"
+              },
+              {
+                "name": "PRINTFUL_MOCKUP_QUEUE",
+                "value": "[parameters('mockupQueueName')]"
+              },
+              {
+                "name": "LOCAL_MOCKUP_QUEUE",
+                "value": "[variables('effectiveLocalMockupQueue')]"
+              },
+              {
+                "name": "STORE_MOCKUP_INIT_QUEUE",
+                "value": "[parameters('storeMockupQueueName')]"
+              },
+              {
+                "name": "MOCKUP_NOTIFY_QUEUE",
+                "value": "[parameters('mockupNotifyQueueName')]"
+              }
+            ],
+            "cosmosSettings": [
+              {
+                "name": "COSMOS_DB_ID",
+                "value": "[parameters('cosmosDbName')]"
+              },
+              {
+                "name": "COSMOS_PETS_CONTAINER",
+                "value": "pets"
+              }
+            ],
+            "cosmosConnectionSetting": "[if(and(parameters('useKvRefs'), contains(parameters('kvSettingsMap'), 'COSMOS_CONN_STRING')), createArray(), createArray(createObject('name', 'COSMOS_CONN_STRING', 'value', parameters('cosmosConnectionString'))))]",
+            "b2cSettings": [
+              {
+                "name": "B2C_DOMAIN",
+                "value": "[parameters('b2cDomain')]"
+              },
+              {
+                "name": "B2C_CLIENT_ID",
+                "value": "[parameters('b2cClientId')]"
+              },
+              {
+                "name": "B2C_TENANT_ID",
+                "value": "[parameters('b2cTenantId')]"
+              },
+              {
+                "name": "B2C_API_AUDIENCE",
+                "value": "[parameters('b2CApiAudience')]"
+              },
+              {
+                "name": "B2C_AUTHORITY",
+                "value": "[parameters('b2cAuthority')]"
+              }
+            ],
+            "printfulSettings": [
+              {
+                "name": "PRINTFUL_STORE_ID",
+                "value": "[parameters('printfulStoreId')]"
+              },
+              {
+                "name": "PRINTFUL_AUTO_CONFIRM",
+                "value": "[parameters('printfulAutoConfirm')]"
+              },
+              {
+                "name": "MOCKUP_RATE_LIMIT_MS",
+                "value": "[parameters('mockupRateLimitMs')]"
+              },
+              {
+                "name": "ENABLE_MOCKUP_POLLING",
+                "value": "[parameters('enableMockupPolling')]"
+              },
+              {
+                "name": "MOCKUP_POLL_SCHEDULE",
+                "value": "[parameters('mockupPollSchedule')]"
+              }
+            ]
+          },
+          "resources": [
+            {
+              "type": "Microsoft.Web/serverfarms",
+              "apiVersion": "2022-09-01",
+              "name": "[parameters('planName')]",
+              "location": "[parameters('location')]",
+              "kind": "functionapp",
+              "sku": "[variables('planSku')]",
+              "properties": {
+                "reserved": true
+              }
+            },
+            {
+              "type": "Microsoft.Web/sites",
+              "apiVersion": "2022-09-01",
+              "name": "[parameters('name')]",
+              "location": "[parameters('location')]",
+              "kind": "functionapp,linux",
+              "identity": {
+                "type": "SystemAssigned"
+              },
+              "properties": {
+                "serverFarmId": "[resourceId('Microsoft.Web/serverfarms', parameters('planName'))]",
+                "httpsOnly": true,
+                "siteConfig": "[union(createObject('linuxFxVersion', 'Node|22', 'appSettings', concat(variables('baseSettings'), variables('networkSettings'), variables('storageSettings'), variables('queueSettings'), variables('cosmosSettings'), variables('cosmosConnectionSetting'), variables('customSettings'), variables('b2cSettings'), variables('printfulSettings'), variables('kvSecretSettings')), 'ftpsState', 'Disabled', 'alwaysOn', parameters('alwaysOn')), if(empty(parameters('corsAllowedOrigins')), createObject(), createObject('cors', createObject('allowedOrigins', parameters('corsAllowedOrigins'), 'supportCredentials', false()))), if(empty(parameters('workloadSubnetId')), createObject(), createObject('virtualNetworkSubnetId', parameters('workloadSubnetId'), 'vnetRouteAllEnabled', true())))]"
+              },
+              "dependsOn": [
+                "[resourceId('Microsoft.Web/serverfarms', parameters('planName'))]"
+              ]
+            },
+            {
+              "copy": {
+                "name": "managedCerts",
+                "count": "[length(parameters('managedCertDomains'))]"
+              },
+              "type": "Microsoft.Web/certificates",
+              "apiVersion": "2022-09-01",
+              "name": "[format('{0}-{1}', parameters('managedCertDomains')[copyIndex()], parameters('name'))]",
+              "location": "[parameters('location')]",
+              "properties": {
+                "canonicalName": "[parameters('managedCertDomains')[copyIndex()]]",
+                "serverFarmId": "[resourceId('Microsoft.Web/serverfarms', parameters('planName'))]"
+              },
+              "dependsOn": [
+                "[resourceId('Microsoft.Web/serverfarms', parameters('planName'))]"
+              ]
+            },
+            {
+              "copy": {
+                "name": "hostNameBindings",
+                "count": "[length(parameters('customDomains'))]"
+              },
+              "type": "Microsoft.Web/sites/hostNameBindings",
+              "apiVersion": "2022-09-01",
+              "name": "[format('{0}/{1}', parameters('name'), parameters('customDomains')[copyIndex()])]",
+              "properties": "[union(createObject('hostNameType', 'Verified', 'customHostNameDnsRecordType', 'CName'), if(greater(length(parameters('managedCertDomains')), copyIndex()), createObject('sslState', 'SniEnabled', 'thumbprint', reference(resourceId('Microsoft.Web/certificates', format('{0}-{1}', parameters('managedCertDomains')[copyIndex()], parameters('name'))), '2022-09-01').thumbprint), createObject()))]",
+              "dependsOn": [
+                "[resourceId('Microsoft.Web/sites', parameters('name'))]",
+                "[resourceId('Microsoft.Web/certificates', format('{0}-{1}', parameters('managedCertDomains')[copyIndex()], parameters('name')))]"
+              ]
+            }
+          ],
+          "outputs": {
+            "name": {
+              "type": "string",
+              "value": "[parameters('name')]"
+            },
+            "defaultHostName": {
+              "type": "string",
+              "value": "[reference(resourceId('Microsoft.Web/sites', parameters('name')), '2022-09-01').defaultHostName]"
+            },
+            "principalId": {
+              "type": "string",
+              "value": "[reference(resourceId('Microsoft.Web/sites', parameters('name')), '2022-09-01', 'full').identity.principalId]"
+            },
+            "outboundIps": {
+              "type": "string",
+              "value": "[string(coalesce(reference(resourceId('Microsoft.Web/sites', parameters('name')), '2022-09-01').outboundIpAddresses, ''))]"
+            },
+            "possibleOutboundIps": {
+              "type": "string",
+              "value": "[string(coalesce(reference(resourceId('Microsoft.Web/sites', parameters('name')), '2022-09-01').possibleOutboundIpAddresses, ''))]"
+            }
+          }
+        }
+      },
+      "dependsOn": [
+        "[resourceId('Microsoft.Resources/deployments', 'mod-appi')]",
+        "[resourceId('Microsoft.Resources/deployments', 'mod-cosmos')]",
+        "[resourceId('Microsoft.Resources/deployments', 'mod-keyvault')]",
+        "[resourceId('Microsoft.Resources/deployments', 'mod-privatelink')]",
+        "[resourceId('Microsoft.Resources/deployments', 'mod-staticwebapp')]",
+        "[resourceId('Microsoft.Resources/deployments', 'mod-storage')]"
+      ]
+    },
+    {
+      "condition": "[parameters('createMockupFunctionApp')]",
+      "type": "Microsoft.Resources/deployments",
+      "apiVersion": "2022-09-01",
+      "name": "mod-mockupfunctionapp",
+      "properties": {
+        "expressionEvaluationOptions": {
+          "scope": "inner"
+        },
+        "mode": "Incremental",
+        "parameters": {
+          "name": {
+            "value": "[variables('mockupFuncName')]"
+          },
+          "planName": {
+            "value": "[variables('mockupPlanName')]"
+          },
+          "planSkuName": {
+            "value": "[parameters('mockupFunctionPlanSkuName')]"
+          },
+          "planSkuTier": {
+            "value": "[parameters('mockupFunctionPlanSkuTier')]"
+          },
+          "planSkuCapacity": {
+            "value": "[parameters('mockupFunctionPlanSkuCapacity')]"
+          },
+          "location": {
+            "value": "[parameters('location')]"
+          },
+          "storageConn": {
+            "value": "[reference(resourceId('Microsoft.Resources/deployments', 'mod-storage'), '2022-09-01').outputs.connectionString.value]"
+          },
+          "storageAccountName": {
+            "value": "[reference(resourceId('Microsoft.Resources/deployments', 'mod-storage'), '2022-09-01').outputs.storageAccountName.value]"
+          },
+          "storageAccountKey": {
+            "value": "[reference(resourceId('Microsoft.Resources/deployments', 'mod-storage'), '2022-09-01').outputs.accountPrimaryKey.value]"
+          },
+          "appInsightsInstrumentationKey": {
+            "value": "[reference(resourceId('Microsoft.Resources/deployments', 'mod-appi'), '2022-09-01').outputs.instrumentationKey.value]"
+          },
+          "cosmosDbName": {
+            "value": "[parameters('cosmosDbName')]"
+          },
+          "cosmosConnectionString": {
+            "value": "[reference(resourceId('Microsoft.Resources/deployments', 'mod-cosmos'), '2022-09-01').outputs.connectionString.value]"
+          },
+          "localMockupQueueName": {
+            "value": "[parameters('localMockupQueueName')]"
+          },
+          "mockupsContainerName": {
+            "value": "[parameters('mockupsContainerName')]"
+          },
+          "mockupAssetsContainerName": {
+            "value": "[parameters('mockupAssetsContainerName')]"
+          },
+          "environment": {
+            "value": "[parameters('environment')]"
+          },
+          "alwaysOn": {
+            "value": "[parameters('mockupFunctionAlwaysOn')]"
+          }
+        },
+        "template": {
+          "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
+          "contentVersion": "1.0.0.0",
+          "metadata": {
+            "_generator": {
+              "name": "bicep",
+              "version": "0.37.4.10188",
+              "templateHash": "14906289059304835454"
+            }
+          },
+          "parameters": {
+            "name": {
+              "type": "string",
+              "metadata": {
+                "description": "Function App name"
+              }
+            },
+            "planName": {
+              "type": "string",
+              "metadata": {
+                "description": "App Service Plan name"
+              }
+            },
+            "planSkuName": {
+              "type": "string",
+              "defaultValue": "Y1",
+              "metadata": {
+                "description": "App Service Plan SKU name (Y1 for Consumption)"
+              }
+            },
+            "planSkuTier": {
+              "type": "string",
+              "defaultValue": "Dynamic",
+              "metadata": {
+                "description": "App Service Plan SKU tier (Dynamic for Consumption)"
+              }
+            },
+            "planSkuCapacity": {
+              "type": "int",
+              "defaultValue": 1,
+              "metadata": {
+                "description": "App Service Plan capacity (instances) for non-consumption plans."
+              }
+            },
+            "location": {
+              "type": "string",
+              "metadata": {
+                "description": "Azure region"
+              }
+            },
+            "storageConn": {
+              "type": "securestring",
+              "metadata": {
+                "description": "Storage connection string"
+              }
+            },
+            "storageAccountName": {
+              "type": "string",
+              "metadata": {
+                "description": "Storage account name"
+              }
+            },
+            "storageAccountKey": {
+              "type": "securestring",
+              "metadata": {
+                "description": "Storage account key"
+              }
+            },
+            "appInsightsInstrumentationKey": {
+              "type": "string",
+              "metadata": {
+                "description": "Application Insights instrumentation key"
+              }
+            },
+            "localMockupQueueName": {
+              "type": "string",
+              "defaultValue": "local-mockups",
+              "metadata": {
+                "description": "Queue name for local mockup jobs"
+              }
+            },
+            "mockupsContainerName": {
+              "type": "string",
+              "defaultValue": "mockups",
+              "metadata": {
+                "description": "Rendered mockups blob container"
+              }
+            },
+            "mockupAssetsContainerName": {
+              "type": "string",
+              "defaultValue": "mockup-assets",
+              "metadata": {
+                "description": "Static mockup asset container (masks/base images)"
+              }
+            },
+            "cosmosDbName": {
+              "type": "string",
+              "defaultValue": "petapp",
+              "metadata": {
+                "description": "Cosmos DB database name"
+              }
+            },
+            "cosmosConnectionString": {
+              "type": "securestring",
+              "metadata": {
+                "description": "Cosmos DB connection string"
+              }
+            },
+            "environment": {
+              "type": "string",
+              "defaultValue": "dev",
+              "metadata": {
+                "description": "Environment tag (dev, test, prod)"
+              }
+            },
+            "alwaysOn": {
+              "type": "bool",
+              "defaultValue": false,
+              "metadata": {
+                "description": "Enable Always On (ignored on Consumption)"
+              }
+            },
+            "customAppSettings": {
+              "type": "object",
+              "defaultValue": {},
+              "metadata": {
+                "description": "Arbitrary additional app settings"
+              }
+            }
+          },
+          "variables": {
+            "copy": [
+              {
+                "name": "customSettings",
+                "count": "[length(items(parameters('customAppSettings')))]",
+                "input": {
+                  "name": "[items(parameters('customAppSettings'))[copyIndex('customSettings')].key]",
+                  "value": "[string(items(parameters('customAppSettings'))[copyIndex('customSettings')].value)]"
+                }
+              }
+            ],
+            "planSku": "[if(equals(parameters('planSkuTier'), 'Dynamic'), createObject('name', parameters('planSkuName'), 'tier', parameters('planSkuTier')), createObject('name', parameters('planSkuName'), 'tier', parameters('planSkuTier'), 'capacity', parameters('planSkuCapacity')))]",
+            "baseSettings": [
+              {
+                "name": "FUNCTIONS_WORKER_RUNTIME",
+                "value": "node"
+              },
+              {
+                "name": "FUNCTIONS_EXTENSION_VERSION",
+                "value": "~4"
+              },
+              {
+                "name": "WEBSITE_RUN_FROM_PACKAGE",
+                "value": "1"
+              },
+              {
+                "name": "APPINSIGHTS_INSTRUMENTATIONKEY",
+                "value": "[parameters('appInsightsInstrumentationKey')]"
+              },
+              {
+                "name": "APPLICATIONINSIGHTS_CONNECTION_STRING",
+                "value": "[format('InstrumentationKey={0}', parameters('appInsightsInstrumentationKey'))]"
+              },
+              {
+                "name": "APP_ENV",
+                "value": "[parameters('environment')]"
+              },
+              {
+                "name": "NODE_ENV",
+                "value": "[parameters('environment')]"
+              }
+            ],
+            "storageSettings": [
+              {
+                "name": "AzureWebJobsStorage",
+                "value": "[parameters('storageConn')]"
+              },
+              {
+                "name": "STORAGE_CONN",
+                "value": "[parameters('storageConn')]"
+              },
+              {
+                "name": "STORAGE_ACCOUNT",
+                "value": "[parameters('storageAccountName')]"
+              },
+              {
+                "name": "STORAGE_KEY",
+                "value": "[parameters('storageAccountKey')]"
+              },
+              {
+                "name": "MOCKUP_CONTAINER",
+                "value": "[parameters('mockupsContainerName')]"
+              },
+              {
+                "name": "MOCKUP_ASSETS_CONTAINER",
+                "value": "[parameters('mockupAssetsContainerName')]"
+              },
+              {
+                "name": "LOCAL_MOCKUP_ASSET_CONTAINER",
+                "value": "[parameters('mockupAssetsContainerName')]"
+              }
+            ],
+            "queueSettings": [
+              {
+                "name": "LOCAL_MOCKUP_QUEUE",
+                "value": "[parameters('localMockupQueueName')]"
+              }
+            ],
+            "cosmosSettings": [
+              {
+                "name": "COSMOS_DB_ID",
+                "value": "[parameters('cosmosDbName')]"
+              },
+              {
+                "name": "COSMOS_CONN_STRING",
+                "value": "[parameters('cosmosConnectionString')]"
+              }
+            ]
+          },
+          "resources": [
+            {
+              "type": "Microsoft.Web/serverfarms",
+              "apiVersion": "2022-09-01",
+              "name": "[parameters('planName')]",
+              "location": "[parameters('location')]",
+              "kind": "functionapp",
+              "sku": "[variables('planSku')]",
+              "properties": {
+                "reserved": true
+              }
+            },
+            {
+              "type": "Microsoft.Web/sites",
+              "apiVersion": "2022-09-01",
+              "name": "[parameters('name')]",
+              "location": "[parameters('location')]",
+              "kind": "functionapp,linux",
+              "identity": {
+                "type": "SystemAssigned"
+              },
+              "properties": {
+                "serverFarmId": "[resourceId('Microsoft.Web/serverfarms', parameters('planName'))]",
+                "httpsOnly": true,
+                "siteConfig": {
+                  "linuxFxVersion": "Node|22",
+                  "appSettings": "[concat(variables('baseSettings'), variables('storageSettings'), variables('queueSettings'), variables('cosmosSettings'), variables('customSettings'))]",
+                  "ftpsState": "Disabled",
+                  "alwaysOn": "[parameters('alwaysOn')]"
+                }
+              },
+              "dependsOn": [
+                "[resourceId('Microsoft.Web/serverfarms', parameters('planName'))]"
+              ]
+            }
+          ],
+          "outputs": {
+            "name": {
+              "type": "string",
+              "value": "[parameters('name')]"
+            },
+            "defaultHostName": {
+              "type": "string",
+              "value": "[reference(resourceId('Microsoft.Web/sites', parameters('name')), '2022-09-01').defaultHostName]"
+            },
+            "principalId": {
+              "type": "string",
+              "value": "[reference(resourceId('Microsoft.Web/sites', parameters('name')), '2022-09-01', 'full').identity.principalId]"
+            }
+          }
+        }
+      },
+      "dependsOn": [
+        "[resourceId('Microsoft.Resources/deployments', 'mod-appi')]",
+        "[resourceId('Microsoft.Resources/deployments', 'mod-cosmos')]",
+        "[resourceId('Microsoft.Resources/deployments', 'mod-storage')]"
+      ]
+    }
+  ],
+  "outputs": {
+    "storageAccountName": {
+      "type": "string",
+      "value": "[reference(resourceId('Microsoft.Resources/deployments', 'mod-storage'), '2022-09-01').outputs.storageAccountName.value]"
+    },
+    "storageAccountId": {
+      "type": "string",
+      "value": "[reference(resourceId('Microsoft.Resources/deployments', 'mod-storage'), '2022-09-01').outputs.storageAccountId.value]"
+    },
+    "storageConnectionString": {
+      "type": "string",
+      "value": "[if(parameters('exposeSensitiveOutputs'), reference(resourceId('Microsoft.Resources/deployments', 'mod-storage'), '2022-09-01').outputs.connectionString.value, 'redacted')]"
+    },
+    "storageAccountKey": {
+      "type": "string",
+      "value": "[if(parameters('exposeSensitiveOutputs'), reference(resourceId('Microsoft.Resources/deployments', 'mod-storage'), '2022-09-01').outputs.accountPrimaryKey.value, 'redacted')]"
+    },
+    "blobContainers": {
+      "type": "array",
+      "value": "[variables('blobContainers')]"
+    },
+    "storageQueueNames": {
+      "type": "array",
+      "value": "[variables('storageQueues')]"
+    },
+    "cosmosAccountName": {
+      "type": "string",
+      "value": "[reference(resourceId('Microsoft.Resources/deployments', 'mod-cosmos'), '2022-09-01').outputs.accountName.value]"
+    },
+    "cosmosEndpoint": {
+      "type": "string",
+      "value": "[reference(resourceId('Microsoft.Resources/deployments', 'mod-cosmos'), '2022-09-01').outputs.endpoint.value]"
+    },
+    "cosmosPrimaryKey": {
+      "type": "string",
+      "value": "[if(parameters('exposeSensitiveOutputs'), reference(resourceId('Microsoft.Resources/deployments', 'mod-cosmos'), '2022-09-01').outputs.primaryKey.value, 'redacted')]"
+    },
+    "cosmosConnectionString": {
+      "type": "string",
+      "value": "[if(parameters('exposeSensitiveOutputs'), reference(resourceId('Microsoft.Resources/deployments', 'mod-cosmos'), '2022-09-01').outputs.connectionString.value, 'redacted')]"
+    },
+    "cosmosContainerNames": {
+      "type": "array",
+      "value": "[reference(resourceId('Microsoft.Resources/deployments', 'mod-cosmos'), '2022-09-01').outputs.containerNames.value]"
+    },
+    "appInsightsName": {
+      "type": "string",
+      "value": "[reference(resourceId('Microsoft.Resources/deployments', 'mod-appi'), '2022-09-01').outputs.name.value]"
+    },
+    "appInsightsInstrumentationKey": {
+      "type": "string",
+      "value": "[reference(resourceId('Microsoft.Resources/deployments', 'mod-appi'), '2022-09-01').outputs.instrumentationKey.value]"
+    },
+    "staticWebAppName": {
+      "type": "string",
+      "value": "[if(parameters('createStaticWebApp'), reference(resourceId('Microsoft.Resources/deployments', 'mod-staticwebapp'), '2022-09-01').outputs.name.value, 'not-created')]"
+    },
+    "staticWebAppDefaultHostName": {
+      "type": "string",
+      "value": "[if(parameters('createStaticWebApp'), reference(resourceId('Microsoft.Resources/deployments', 'mod-staticwebapp'), '2022-09-01').outputs.defaultHostname.value, 'not-created')]"
+    },
+    "functionAppName": {
+      "type": "string",
+      "value": "[if(parameters('createFunctionApp'), reference(resourceId('Microsoft.Resources/deployments', 'mod-functionapp'), '2022-09-01').outputs.name.value, 'not-created')]"
+    },
+    "functionAppUrl": {
+      "type": "string",
+      "value": "[if(parameters('createFunctionApp'), format('https://{0}', reference(resourceId('Microsoft.Resources/deployments', 'mod-functionapp'), '2022-09-01').outputs.defaultHostName.value), 'not-created')]"
+    },
+    "functionAppPrincipalIdOut": {
+      "type": "string",
+      "value": "[if(parameters('createFunctionApp'), reference(resourceId('Microsoft.Resources/deployments', 'mod-functionapp'), '2022-09-01').outputs.principalId.value, if(empty(parameters('functionAppPrincipalId')), 'not-set', parameters('functionAppPrincipalId')))]"
+    },
+    "functionAppOutboundIps": {
+      "type": "string",
+      "value": "[if(parameters('createFunctionApp'), reference(resourceId('Microsoft.Resources/deployments', 'mod-functionapp'), '2022-09-01').outputs.outboundIps.value, '')]"
+    },
+    "functionAppPossibleOutboundIps": {
+      "type": "string",
+      "value": "[if(parameters('createFunctionApp'), reference(resourceId('Microsoft.Resources/deployments', 'mod-functionapp'), '2022-09-01').outputs.possibleOutboundIps.value, '')]"
+    },
+    "mockupFunctionAppName": {
+      "type": "string",
+      "value": "[if(parameters('createMockupFunctionApp'), reference(resourceId('Microsoft.Resources/deployments', 'mod-mockupfunctionapp'), '2022-09-01').outputs.name.value, 'not-created')]"
+    },
+    "mockupFunctionAppUrl": {
+      "type": "string",
+      "value": "[if(parameters('createMockupFunctionApp'), format('https://{0}', reference(resourceId('Microsoft.Resources/deployments', 'mod-mockupfunctionapp'), '2022-09-01').outputs.defaultHostName.value), 'not-created')]"
+    },
+    "keyVaultName": {
+      "type": "string",
+      "value": "[if(parameters('enableKeyVault'), reference(resourceId('Microsoft.Resources/deployments', 'mod-keyvault'), '2022-09-01').outputs.keyVaultName.value, 'not-created')]"
+    },
+    "keyVaultUri": {
+      "type": "string",
+      "value": "[if(parameters('enableKeyVault'), reference(resourceId('Microsoft.Resources/deployments', 'mod-keyvault'), '2022-09-01').outputs.keyVaultUri.value, 'not-created')]"
+    }
+  }
+}

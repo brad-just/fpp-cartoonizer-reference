@@ -1,0 +1,12 @@
+process.env.B2C_DOMAIN = 'example.com';
+process.env.B2C_TENANT_ID = 'tenant';
+process.env.B2C_API_AUDIENCE = 'api';
+process.env.COSMOS_ENDPOINT = 'https://localhost:8081';
+process.env.COSMOS_KEY = 'fake-key';
+process.env.COSMOS_URL = 'https://localhost:8081';
+process.env.COSMOS_DB = 'test';
+process.env.SHIPPO_API_KEY = 'shippo-test-key';
+process.env.EXPO_PUSH_ENDPOINT = 'https://exp.host/--/api/v2/push/send';
+process.env.STORAGE_CONN = 'AccountName=testacct;AccountKey=fake-storage-key;';
+process.env.PRINTFUL_API_KEY = 'pf-test-key';
+process.env.PRINTFUL_STORE_ID = 'store-id';

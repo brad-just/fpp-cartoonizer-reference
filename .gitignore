@@ -1,0 +1,76 @@
+# Learn more https://docs.github.com/en/get-started/getting-started-with-git/ignoring-files
+
+# dependencies
+node_modules/
+
+# Expo
+.expo/
+dist/
+dist-mockups/
+web-build/
+expo-env.d.ts
+
+# Native
+.kotlin/
+*.orig.*
+*.jks
+*.p8
+*.p12
+*.key
+*.mobileprovision
+
+# Metro
+.metro-health-check*
+
+# debug
+npm-debug.*
+yarn-debug.*
+yarn-error.*
+
+# macOS
+.DS_Store
+*.pem
+
+# local env files
+.env*.local
+
+# typescript
+*.tsbuildinfo
+
+#
+azurite
+__azurite*
+__*
+AzuriteConfig
+combined.txt
+
+#bicep
+infra/env/dev.json
+infra/env/test.json
+infra/env/prod.json
+
+#functions
+local.settings.json
+
+# IDE / editor
+.vscode/
+.idea/
+
+# Build / output
+coverage/
+*.log
+tmp/
+temp/
+.cache/
+/apps/mobile/android/
+/apps/mobile/ios/
+
+# Lock files (keep only one)
+yarn.lock
+
+*.parameters.json
+*.env
+
+*google-service-account.json
+# Local Claude Code settings
+.claude/settings.local.json

@@ -1,0 +1,805 @@
+openapi: 3.1.0
+info:
+  title: Pet Cartoonizer API
+  version: 0.1.0
+  description: REST API for the AI pet cartoonizer app (MVP vertical slice).
+servers:
+  - url: http://localhost:7071/api
+    description: Local Azure Functions
+  - url: https://api.dev.petapp.example.com
+    description: Dev (replace when you deploy)
+tags:
+  - name: Auth
+  - name: Pets
+  - name: Jobs
+  - name: Catalog
+  - name: Cart & Checkout
+  - name: Orders
+  - name: Webhooks
+security:
+  - bearerAuth: []
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
+  parameters:
+    PetId:
+      in: path
+      name: petId
+      required: true
+      schema: { type: string }
+    JobId:
+      in: path
+      name: jobId
+      required: true
+      schema: { type: string }
+    OrderId:
+      in: path
+      name: orderId
+      required: true
+      schema: { type: string }
+
+  schemas:
+    Error:
+      type: object
+      properties:
+        code: { type: string }
+        message: { type: string }
+        requestId: { type: string, nullable: true }
+      required: [code, message]
+
+    User:
+      type: object
+      properties:
+        id: { type: string }
+        email: { type: string, nullable: true }
+        displayName: { type: string, nullable: true }
+        createdAt: { type: string, format: date-time }
+      required: [id, createdAt]
+
+    Pet:
+      type: object
+      properties:
+        id: { type: string }
+        userId: { type: string }
+        name: { type: string }
+        species:
+          type: string
+          enum: [dog, cat, bird, other]
+        thumbUrl: { type: string, nullable: true }
+        generatedAssets:
+          type: array
+          items: { $ref: '#/components/schemas/PetAsset' }
+        createdAt: { type: string, format: date-time }
+      required: [id, userId, name, species, createdAt]
+
+    PetAsset:
+      type: object
+      properties:
+        assetId: { type: string }
+        styleId: { type: string }
+        blobUrl: { type: string }
+        thumbUrl: { type: string }
+        version: { type: integer }
+        createdAt: { type: string, format: date-time }
+      required: [assetId, blobUrl, thumbUrl, version, createdAt]
+
+    UploadSAS:
+      type: object
+      properties:
+        sasUrl: { type: string, description: Write-only SAS URL to upload original image }
+        expiresAt: { type: string, format: date-time }
+        maxBytes: { type: integer }
+        checksum: { type: string, nullable: true, description: Optional server-expected checksum }
+      required: [sasUrl, expiresAt, maxBytes]
+
+    CartoonizeJobRequest:
+      type: object
+      properties:
+        inputBlobUrl: { type: string }
+        styleId: { type: string }
+        scale: { type: number, default: 1 }
+        bgMode:
+          type: string
+          enum: [original, transparent, solid]
+          default: original
+        idempotencyKey: { type: string, description: Prevent duplicate processing for same input/params }
+      required: [inputBlobUrl, styleId]
+
+    Job:
+      type: object
+      properties:
+        id: { type: string }
+        status:
+          type: string
+          enum: [queued, running, succeeded, failed, retrying, deadlettered, done]
+        assetId: { type: string, nullable: true }
+        error: { type: string, nullable: true }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+      required: [id, status, createdAt, updatedAt]
+
+    Variant:
+      type: object
+      properties:
+        id: { type: string }
+        label: { type: string }
+        priceDelta: { type: number, default: 0 }
+      required: [id, label]
+
+    Product:
+      type: object
+      properties:
+        id: { type: string }
+        type:
+          type: string
+          enum: [tshirt, print]
+        name: { type: string }
+        basePrice: { type: number }
+        variants:
+          type: array
+          items: { $ref: '#/components/schemas/Variant' }
+      required: [id, type, name, basePrice]
+
+    CartItem:
+      type: object
+      properties:
+        id: { type: string }
+        productId: { type: string }
+        variant: { type: string }
+        title: { type: string }
+        price: { type: integer, description: 'Unit price in cents' }
+        qty: { type: integer, minimum: 1, default: 1 }
+        assetUrl: { type: string, nullable: true }
+        metadata: { type: object, nullable: true }
+      required: [id, productId, variant, title, price, qty]
+
+    Cart:
+      type: object
+      properties:
+        id: { type: string }
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/CartItem' }
+        summary:
+          type: object
+          properties:
+            currency: { type: string, default: USD }
+            subtotal: { type: integer, description: 'Subtotal in cents' }
+            tax: { type: integer, description: 'Tax in cents' }
+            shipping: { type: integer, description: 'Shipping in cents' }
+            discount: { type: integer, description: 'Discount in cents', nullable: true }
+            total: { type: integer, description: 'Grand total in cents' }
+          required: [currency, subtotal, tax, shipping, total]
+        pricing:
+          type: object
+          nullable: true
+          properties:
+            source: { type: string, enum: [catalog, estimate, manual], nullable: true }
+            expiresAt: { type: string, format: date-time, nullable: true }
+            printfulCost:
+              type: object
+              nullable: true
+              properties:
+                currency: { type: string }
+                subtotal: { type: integer, description: 'Cost in cents' }
+                shipping: { type: integer }
+                tax: { type: integer }
+                total: { type: integer }
+        paymentIntentId: { type: string, nullable: true }
+        updatedAt: { type: string, format: date-time }
+        # deprecated legacy fields
+        currency:
+          type: string
+          default: USD
+          deprecated: true
+        subtotal:
+          type: number
+          deprecated: true
+        tax:
+          type: number
+          deprecated: true
+        shipping:
+          type: number
+          deprecated: true
+        total:
+          type: number
+          deprecated: true
+      required: [id, items, summary, updatedAt]
+
+    PaymentIntentInit:
+      type: object
+      properties:
+        clientSecret: { type: string }
+        publishableKey: { type: string }
+        paymentIntentId: { type: string }
+        currency: { type: string }
+        amount: { type: integer, description: 'Total amount in cents' }
+        ephemeralKey:
+          type: string
+          nullable: true
+          description: 'Reserved for future use (Stripe Customer workflows)'
+      required: [clientSecret, publishableKey, paymentIntentId, currency, amount]
+
+    TimelineItem:
+      type: object
+      properties:
+        at: { type: string, format: date-time }
+        state: { type: string }
+        note: { type: string, nullable: true }
+      required: [at, state]
+
+    Order:
+      type: object
+      properties:
+        id: { type: string }
+        userId: { type: string, nullable: true }
+        currency: { type: string }
+        status:
+          type: string
+          enum: [created, payment_pending, paid, submitted, in_fulfillment, shipped, delivered, canceled, failed, on_hold]
+        totals:
+          type: object
+          properties:
+            subtotal: { type: integer, description: 'Subtotal in cents' }
+            tax: { type: integer }
+            shipping: { type: integer }
+            discount: { type: integer, nullable: true }
+            total: { type: integer }
+          required: [subtotal, tax, shipping, total]
+        lineItems:
+          type: array
+          items:
+            type: object
+            properties:
+              id: { type: string }
+              productId: { type: string }
+              variant: { type: string }
+              title: { type: string }
+              qty: { type: integer }
+              unitPrice: { type: integer }
+              assetUrl: { type: string, nullable: true }
+              metadata: { type: object, nullable: true }
+        timeline:
+          type: array
+          items: { $ref: '#/components/schemas/TimelineItem' }
+        printful:
+          type: object
+          nullable: true
+          properties:
+            id: { type: integer }
+            externalId: { type: string }
+            status: { type: string }
+            costs:
+              type: object
+              properties:
+                currency: { type: string }
+                subtotal: { type: integer }
+                shipping: { type: integer }
+                tax: { type: integer }
+                discount: { type: integer, nullable: true }
+                total: { type: integer }
+        shippingAddress:
+          type: object
+          properties:
+            name: { type: string }
+            address1: { type: string }
+            address2: { type: string, nullable: true }
+            city: { type: string }
+            stateCode: { type: string, nullable: true }
+            countryCode: { type: string }
+            zip: { type: string }
+            phone: { type: string, nullable: true }
+            email: { type: string, nullable: true }
+          required: [name, address1, city, countryCode, zip]
+        shipments:
+          type: array
+          nullable: true
+          items:
+            type: object
+            properties:
+              id: { type: integer }
+              carrier: { type: string, nullable: true }
+              service: { type: string, nullable: true }
+              status: { type: string, nullable: true }
+              trackingNumber: { type: string, nullable: true }
+              trackingUrl: { type: string, nullable: true }
+              shippedAt: { type: string, format: date-time, nullable: true }
+        returns:
+          type: array
+          nullable: true
+          items:
+            type: object
+            properties:
+              id: { type: string }
+              status: { type: string }
+              reason: { type: string }
+              note: { type: string, nullable: true }
+              createdAt: { type: string, format: date-time }
+        paymentIntentId: { type: string, nullable: true }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+        testOrder: { type: boolean, default: false }
+      required: [id, currency, status, totals, lineItems, timeline, shippingAddress, createdAt, updatedAt]
+
+paths:
+  /auth/guest:
+    post:
+      tags: [Auth]
+      summary: Issue anonymous session token
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  token: { type: string }
+                required: [token]
+        default:
+          description: Error
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+
+  /me:
+    get:
+      tags: [Auth]
+      security: [ { bearerAuth: [] } ]
+      summary: Get current user
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/User' }
+        '401':
+          description: Unauthorized
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+
+  /pets:
+    post:
+      tags: [Pets]
+      security: [ { bearerAuth: [] } ]
+      summary: Create pet metadata
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name: { type: string }
+                species: { type: string }
+              required: [name, species]
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Pet' }
+        default:
+          description: Error
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+
+  /pets/{petId}/uploadsas:
+    post:
+      tags: [Pets]
+      security: [ { bearerAuth: [] } ]
+      parameters: [ { $ref: '#/components/parameters/PetId' } ]
+      summary: Mint short-lived write-only SAS for uploading a pet photo
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/UploadSAS' }
+        default:
+          description: Error
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+
+  /pets/{petId}/cartoonize:
+    post:
+      tags: [Pets]
+      security: [ { bearerAuth: [] } ]
+      parameters: [ { $ref: '#/components/parameters/PetId' } ]
+      summary: Enqueue a cartoonize job
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CartoonizeJobRequest' }
+      responses:
+        '202':
+          description: Accepted
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Job' }
+        default:
+          description: Error
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+
+  /jobs/{jobId}:
+    get:
+      tags: [Jobs]
+      security: [ { bearerAuth: [] } ]
+      parameters: [ { $ref: '#/components/parameters/JobId' } ]
+      summary: Get job status
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Job' }
+        '404':
+          description: Not found
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+
+  /products:
+    get:
+      tags: [Catalog]
+      summary: List products
+      responses:
+        '200':
+          description: OK
+          headers:
+            ETag:
+              schema: { type: string }
+              description: Weak ETag for caching
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Product' }
+
+  /cart:
+    get:
+      tags: [Cart & Checkout]
+      security: [ { bearerAuth: [] } ]
+      summary: Get current cart
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Cart' }
+
+  /cart/items:
+    post:
+      tags: [Cart & Checkout]
+      security: [ { bearerAuth: [] } ]
+      summary: Add item to cart
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                productId: { type: string }
+                variant: { type: string }
+                assetUrl: { type: string, description: 'Temporary asset URL for custom artwork' }
+                qty: { type: integer, minimum: 1, default: 1 }
+                metadata: { type: object, nullable: true }
+              required: [productId, variant]
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Cart' }
+        default:
+          description: Error
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+
+  /cart/items/{itemId}:
+    patch:
+      tags: [Cart & Checkout]
+      security: [ { bearerAuth: [] } ]
+      summary: Update cart item quantity
+      parameters:
+        - in: path
+          name: itemId
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                qty: { type: integer, minimum: 0 }
+              required: [qty]
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Cart' }
+        default:
+          description: Error
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+    delete:
+      tags: [Cart & Checkout]
+      security: [ { bearerAuth: [] } ]
+      summary: Remove item from cart
+      parameters:
+        - in: path
+          name: itemId
+          required: true
+          schema: { type: string }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Cart' }
+        default:
+          description: Error
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+
+  /checkout/payment-intent:
+    post:
+      tags: [Cart & Checkout]
+      security: [ { bearerAuth: [] } ]
+      summary: Initialize Stripe PaymentSheet
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                paymentIntentId:
+                  type: string
+                  description: Existing PaymentIntent to update instead of creating a new one
+                customerEmail:
+                  type: string
+                  format: email
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PaymentIntentInit' }
+        default:
+          description: Error
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+
+  /orders:
+    post:
+      tags: [Orders]
+      security: [ { bearerAuth: [] } ]
+      summary: Finalize order after successful payment
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                paymentIntentId:
+                  type: string
+                  description: Stripe PaymentIntent that has been confirmed client-side
+                shipping:
+                  type: object
+                  properties:
+                    name: { type: string }
+                    address1: { type: string }
+                    address2: { type: string, nullable: true }
+                    city: { type: string }
+                    stateCode: { type: string, nullable: true }
+                    countryCode: { type: string }
+                    zip: { type: string }
+                    phone: { type: string, nullable: true }
+                    email: { type: string, format: email, nullable: true }
+                  required: [name, address1, city, countryCode, zip]
+                packingSlip:
+                  type: object
+                  nullable: true
+                  properties:
+                    email: { type: string, format: email }
+                    phone: { type: string }
+                    message: { type: string }
+                    logoUrl: { type: string }
+                metadata:
+                  type: object
+                  nullable: true
+                confirmOverride:
+                  type: boolean
+                  description: Force submit order to Printful immediately (overrides default environment setting)
+              required: [paymentIntentId, shipping]
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Order' }
+        default:
+          description: Error
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+
+  /orders/{orderId}:
+    get:
+      tags: [Orders]
+      security: [ { bearerAuth: [] } ]
+      parameters: [ { $ref: '#/components/parameters/OrderId' } ]
+      summary: Get order detail
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Order' }
+        '404':
+          description: Not found
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+
+  /orders/{orderId}/cancel:
+    post:
+      tags: [Orders]
+      security: [ { bearerAuth: [] } ]
+      parameters: [ { $ref: '#/components/parameters/OrderId' } ]
+      summary: Cancel an order (if still cancelable at Printful)
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Order' }
+        default:
+          description: Error
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+
+  /orders/{orderId}/returns:
+    post:
+      tags: [Orders]
+      security: [ { bearerAuth: [] } ]
+      parameters: [ { $ref: '#/components/parameters/OrderId' } ]
+      summary: Initiate a return request
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                reason: { type: string }
+                note: { type: string, nullable: true }
+                items:
+                  type: array
+                  items:
+                    type: object
+                    properties:
+                      lineItemId: { type: string }
+                      quantity: { type: integer, minimum: 1 }
+                      note: { type: string, nullable: true }
+                    required: [lineItemId, quantity]
+              required: [reason]
+      responses:
+        '202':
+          description: Accepted
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  id: { type: string }
+                  status: { type: string }
+                  reason: { type: string }
+                  note: { type: string, nullable: true }
+                  createdAt: { type: string, format: date-time }
+        default:
+          description: Error
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+
+  /webhooks/stripe:
+    post:
+      tags: [Webhooks]
+      summary: Stripe webhook endpoint (idempotent)
+      responses:
+        '200': { description: OK }
+        '400':
+          description: Invalid signature
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+
+  /webhooks/printful:
+    post:
+      tags: [Webhooks]
+      summary: Printful webhook endpoint (order + shipment events)
+      responses:
+        '200': { description: OK }
+        '401':
+          description: Signature mismatch
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+
+# --- BEGIN CARTOONIZER DELTA (paths) ---
+# /jobs/{id}
+paths:
+  /jobs/{id}:
+    get:
+      summary: Get job status
+      parameters:
+        - in: header
+          name: Authorization
+          required: true
+          schema:
+            type: string
+            description: Bearer access token (user or guest)
+        - in: header
+          name: x-guest-authorization
+          required: false
+          schema:
+            type: string
+            description: Optional guest bearer used when Authorization contains a user token
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: OK
+# /gallery
+paths:
+  /gallery:
+    get:
+      summary: List gallery items for current guest
+      parameters:
+        - in: header
+          name: Authorization
+          required: true
+          schema:
+            type: string
+            description: Bearer access token (user or guest)
+        - in: header
+          name: x-guest-authorization
+          required: false
+          schema:
+            type: string
+            description: Optional guest bearer used when Authorization contains a user token
+        - in: query
+          name: petId
+          required: false
+          schema:
+            type: string
+      responses:
+        '200':
+          description: OK
+# --- END CARTOONIZER DELTA (paths) ---

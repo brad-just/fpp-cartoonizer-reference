@@ -1,0 +1,104 @@
+/* Minimal styling for the Microsoft Entra sign-in card */
+
+.ext-sign-in-box {
+  background: #ffffff;
+  border: 1px solid rgba(0, 0, 0, 0.06);
+  border-radius: 16px;
+  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.08);
+  padding: 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  width: min(420px, 92vw);
+}
+
+.ext-title {
+  font-family: "Poppins", "Nunito", Inter, "Segoe UI", sans-serif;
+  font-weight: 800;
+  color: #1f2937;
+}
+
+.ext-subtitle {
+  color: #374151;
+  opacity: 0.9;
+}
+
+.ext-input.ext-text-box {
+  width: 100%;
+  background: #ffffff;
+  border: 1px solid #d1d5db;
+  border-radius: 12px;
+  padding: 12px 14px;
+  font-size: 16px;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.ext-input.ext-text-box:hover {
+  border-color: #9ca3af;
+}
+
+.ext-input.ext-text-box:focus {
+  border-color: #4da1ff;
+  box-shadow: 0 0 0 3px rgba(77, 161, 255, 0.35);
+}
+
+.ext-input.ext-text-box.ext-has-error {
+  border-color: #dc2626;
+  box-shadow: 0 0 0 3px rgba(220, 38, 38, 0.2);
+}
+
+.ext-button.ext-primary,
+.ext-button.ext-secondary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 48px;
+  border-radius: 10px;
+  font-weight: 800;
+}
+
+.ext-button.ext-primary {
+  background: #4da1ff;
+  border: 1px solid #4da1ff;
+  color: #ffffff !important;
+  padding: 12px 20px;
+}
+
+.ext-button.ext-secondary {
+  background: transparent;
+  color: #ff8c42 !important;
+  border: 2px solid #ff8c42;
+  padding: 10px 18px;
+}
+
+.ext-sign-in-box .buttons,
+.ext-sign-in-box .ext-buttons,
+.ext-sign-in-box .buttons-container {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin-top: auto;
+  padding-top: 8px;
+}
+
+.ext-sign-in-box .buttons .ext-button.ext-secondary,
+.ext-sign-in-box .ext-buttons .ext-button.ext-secondary,
+.ext-sign-in-box .buttons-container .ext-button.ext-secondary,
+.ext-sign-in-box .buttons .ext-button.ext-primary,
+.ext-sign-in-box .ext-buttons .ext-button.ext-primary,
+.ext-sign-in-box .buttons-container .ext-button.ext-primary {
+  width: 100%;
+}
+
+@media (max-width: 600px) {
+  .ext-sign-in-box {
+    padding: 20px 16px;
+    gap: 14px;
+  }
+
+  .ext-button.ext-primary,
+  .ext-button.ext-secondary {
+    min-height: 44px;
+    padding: 12px 16px;
+  }
+}
